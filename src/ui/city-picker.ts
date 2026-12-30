@@ -1,6 +1,8 @@
-import { CITIES, cityKey } from "./cities.ts";
-import { haversineKm } from "./geo.ts";
-import type { LatLon } from "./types.ts";
+import { CITIES, cityKey } from "../data/cities.ts";
+import { haversineKm } from "../geo.ts";
+import type { LatLon } from "../types.ts";
+import { PHONE } from "./dom.ts";
+import { centreGlobe } from "./scene.ts";
 
 const SHOWN = 8;
 
@@ -14,8 +16,17 @@ const plain = (text: string) =>
 
 const searchable = CITIES.map((city) => ({ city, key: cityKey(city), text: plain(cityKey(city)) }));
 
-/** A text box with city suggestions: the closest to `near()` when empty, matches once you type. */
-export function createCityPicker(input: HTMLInputElement, list: HTMLUListElement, near: () => LatLon | null, onEdit: () => void, onChoose: () => void) {
+export interface CityPickerOptions {
+  /** Suggestions start with the cities nearest to this, or the biggest ones if it's null. */
+  near?: () => LatLon | null;
+  /** The player typed something or picked a city. */
+  onEdit(): void;
+}
+
+/** Adds city suggestions to the text box in a `.picker`. On phones, the search takes over the screen while it's in use. */
+export function createCityPicker(picker: Element, { near = () => null, onEdit }: CityPickerOptions): HTMLInputElement {
+  const input = picker.querySelector("input")!;
+  const list = picker.querySelector("ul")!;
   let active = -1;
 
   const close = () => {
@@ -41,7 +52,7 @@ export function createCityPicker(input: HTMLInputElement, list: HTMLUListElement
     input.value = key;
     onEdit();
     close();
-    onChoose();
+    leaveSearch(input);
   };
 
   const open = () => {
@@ -73,13 +84,21 @@ export function createCityPicker(input: HTMLInputElement, list: HTMLUListElement
     input.setAttribute("aria-activedescendant", items[active].id);
   };
 
-  input.addEventListener("focus", open);
+  input.addEventListener("focus", () => {
+    document.body.classList.toggle("searching", PHONE.matches);
+    open();
+  });
   input.addEventListener("click", open);
   input.addEventListener("input", () => {
     onEdit();
     open();
   });
-  input.addEventListener("blur", close);
+  input.addEventListener("blur", () => {
+    document.body.classList.remove("searching");
+    centreGlobe();
+    close();
+  });
+  picker.querySelector(".cancel")!.addEventListener("click", () => input.blur());
   input.addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
     else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -91,4 +110,10 @@ export function createCityPicker(input: HTMLInputElement, list: HTMLUListElement
       choose(list.children[active].textContent ?? "");
     }
   });
+  return input;
+}
+
+/** Closes the full-screen search on phones. Elsewhere the text box keeps the focus. */
+export function leaveSearch(input: HTMLInputElement): void {
+  if (PHONE.matches) input.blur();
 }

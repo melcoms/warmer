@@ -1,8 +1,9 @@
 // The picture people share: a glowing planet, one big result and an invitation. It never names or
 // shows a place, so sharing a result doesn't give away where the player is.
-import { DEG, toVec, type Vec } from "./geo.ts";
-import { heatColor, landDots } from "./globe.ts";
-import type { LandMask } from "./land.ts";
+import { DEG, dot, toVec, type Vec } from "../geo.ts";
+import { heatColor } from "../globe/colors.ts";
+import { landDots } from "../globe/shapes.ts";
+import type { LandMask } from "../land.ts";
 
 const WIDTH = 1080;
 const HEIGHT = 1350;
@@ -11,7 +12,6 @@ const TEXT_WIDTH = WIDTH - 2 * LEFT;
 const PLANET = { x: WIDTH / 2, y: 1500, radius: 830 };
 /** Always the same view, whoever shares it. */
 const VIEW = { lat: 4, lon: 12 };
-export const LINK = "https://warmer.melcomsmit.com/";
 
 export interface Card {
   lead: string;
@@ -91,7 +91,6 @@ function drawPlanet(ctx: CanvasRenderingContext2D, land: LandMask | null, color:
       -Math.sin(VIEW.lat * DEG) * Math.sin(VIEW.lon * DEG),
       Math.cos(VIEW.lat * DEG),
     ];
-    const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     for (const v of landDots(land)) {
       const depth = dot(v, forward);
       if (depth <= 0.03) continue;
@@ -178,44 +177,4 @@ export async function drawCard(canvas: HTMLCanvasElement, card: Card, land: Land
   ctx.fillStyle = `rgb(${color})`;
   ctx.font = display(500, 32);
   ctx.fillText("warmer.melcomsmit.com", LEFT, 1276);
-}
-
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-
-/** Shows the card with ways to send it. The picture is made ready first, so the share sheet opens at once. */
-export async function openShare(card: Card, text: string, land: LandMask | null): Promise<void> {
-  const box = $<HTMLDialogElement>("share-box");
-  const canvas = $<HTMLCanvasElement>("share-card");
-  const send = $<HTMLButtonElement>("share-send");
-  const save = $<HTMLButtonElement>("share-save");
-  const copy = $<HTMLButtonElement>("share-copy");
-  const note = $("share-note");
-  note.textContent = "";
-  send.hidden = true;
-  save.disabled = true;
-  canvas.setAttribute("aria-label", text);
-  await drawCard(canvas, card, land);
-  box.showModal();
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
-  const file = blob && new File([blob], "warmer.png", { type: "image/png" });
-  save.disabled = !file;
-  send.hidden = !(file && navigator.canShare?.({ files: [file] }));
-  send.onclick = () => {
-    navigator.share({ files: [file!], text }).catch((error: Error) => {
-      if (error.name !== "AbortError") note.textContent = "Sharing didn't work here. Save the picture instead.";
-    });
-  };
-  save.onclick = () => {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(file!);
-    link.download = "warmer.png";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-  };
-  copy.onclick = () => {
-    navigator.clipboard.writeText(text).then(
-      () => (note.textContent = "Copied."),
-      () => (note.textContent = "Your browser didn't allow copying."),
-    );
-  };
 }

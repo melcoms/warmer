@@ -11,6 +11,8 @@ export const DEG = Math.PI / 180;
 
 export type Vec = [x: number, y: number, z: number];
 
+export const dot = (a: Vec, b: Vec): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
 export function haversineKm(a: LatLon, b: LatLon): number {
   const s =
     Math.sin(((b.lat - a.lat) * DEG) / 2) ** 2 +

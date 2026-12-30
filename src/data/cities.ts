@@ -1,6 +1,6 @@
 import cityRows from "./cities.json";
-import { haversineKm } from "./geo.ts";
-import type { City, LatLon } from "./types.ts";
+import { haversineKm } from "../geo.ts";
+import type { City, LatLon } from "../types.ts";
 
 // Natural Earth's populated places, largest first. Saved games refer to cities by cityKey, so
 // renaming one here orphans what was learned about it.

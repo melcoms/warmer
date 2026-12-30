@@ -25,6 +25,8 @@
  * SOFTWARE.
  */
 // Off-main-thread HTTP HEAD latency timer so WebGL/UI frames never add jitter to wall-clock RTTs.
+import { bust } from "./bust.ts";
+
 interface ProbeRequest {
   type: 'probe';
   id: number;
@@ -85,10 +87,6 @@ function lookupTiming(full: string): PerformanceResourceTiming | undefined {
   }
   const list = performance.getEntriesByName?.(full);
   return list && list.length > 0 ? (list[list.length - 1] as PerformanceResourceTiming) : undefined;
-}
-
-function bust(url: string): string {
-  return url + (url.includes('?') ? '&' : '?') + 'r=' + Math.random().toString(36).slice(2);
 }
 
 self.addEventListener('message', async (ev: MessageEvent<WorkerMessage>) => {

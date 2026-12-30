@@ -27,6 +27,19 @@ A new hidden city every day, and six guesses to find it. The clues are real time
 
 Results can be shared as a picture. It never names or shows a place.
 
+## Where things are
+
+| Folder | What's in it |
+|---|---|
+| `src/game` | Playing a round, showing the result, the mystery city |
+| `src/ui` | Views, units, the city search, sharing |
+| `src/globe` | The camera, the controls, and a file for each layer drawn |
+| `src/locate` | Working out the location from the times |
+| `src/learn` | What past games teach it. Shared with the Worker |
+| `src/probe` | Choosing and timing servers |
+| `src/data` | Cities and servers |
+| `worker` | Saving games and handing out learned routes |
+
 ## Run it
 
 ```sh
@@ -53,4 +66,4 @@ npx wrangler d1 migrations apply warmer --remote
 
 Then use build command `npm run build` and deploy command `npx wrangler deploy`.
 
-The licences for Roughly Here and the Unbounded typeface are comments in `src/estimator.ts`, `src/probe/worker.ts` and `src/fonts.css`. They start with `/*!` so that the build keeps them.
+The licences for Roughly Here and the Unbounded typeface are comments in `src/locate/estimate.ts`, `src/probe/worker.ts` and `src/ui/fonts.css`. They start with `/*!` so that the build keeps them.
