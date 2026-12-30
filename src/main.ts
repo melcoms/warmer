@@ -157,8 +157,8 @@ $("cancel").addEventListener("click", () => cityInput.blur());
 // Browsers only share a location with secure pages.
 locateButton.hidden = !(isSecureContext && "geolocation" in navigator);
 
-async function load<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+async function load<T>(path: string, cache?: RequestCache): Promise<T> {
+  const response = await fetch(path, { cache });
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
   return response.json();
 }
@@ -171,7 +171,7 @@ const ready = Promise.allSettled([
   }),
   load<Parameters<typeof decodePeople>[0]>("/data/people.json").then((file) => setPeople(decodePeople(file))),
   load<{ cables: { lines: number[][] }[] }>("/data/cables.json").then((file) => globe.setCables(file.cables)),
-  load<LearnedRoute[]>("/api/learned").then((routes) => setLearner(createLearner(routes))),
+  load<LearnedRoute[]>("/api/learned", "no-store").then((routes) => setLearner(createLearner(routes))),
 ]).then((loaded) => {
   for (const l of loaded) if (l.status === "rejected") console.warn("Carrying on without:", l.reason);
   warmPrior();

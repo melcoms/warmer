@@ -15,7 +15,7 @@ Light in fibre covers about 200 km per ms, so every 1 ms of round trip puts you 
 
 When you confirm your city, it saves the city, your internet provider, the week, the time to each server, how far off the guess was and whether your device gave the location. "Use my location" only picks the nearest city, in your browser. It doesn't save your IP address, exact location or anything that identifies you. VPN games and claims that break the speed of light aren't saved.
 
-Once a day it works out how much further than expected each server seems from each city and provider, once there are at least 3 games to go on. Single games are deleted after about four weeks. A learned route is deleted after 26 weeks without an update.
+Once an hour it works out how much further than expected each server seems from each city and provider, once there are at least 3 games to go on. Single games are deleted after about four weeks. A learned route is deleted after 26 weeks without an update.
 
 ## Run it
 

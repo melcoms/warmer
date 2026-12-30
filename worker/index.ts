@@ -28,7 +28,8 @@ const KEEP_WEEKS = 4;
 const MIN_GAMES = 3;
 /** A learned route is deleted when no new games have updated it for this long. */
 const KEEP_LEARNED_WEEKS = 26;
-const LEARNED_CACHE_SECONDS = 3600;
+/** How long Cloudflare keeps its copy of the routes for all providers. */
+const LEARNED_CACHE_SECONDS = 300;
 const API_HEADERS = {
   "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
@@ -135,7 +136,7 @@ async function getLearned(request: CfRequest, env: Env, ctx: Context): Promise<R
     isp === 0 ? [] : readRoutes(env, isp),
   ]);
   return Response.json([...everyone, ...own], {
-    headers: { "Cache-Control": `private, max-age=${LEARNED_CACHE_SECONDS}` },
+    headers: { "Cache-Control": "no-store" },
   });
 }
 
