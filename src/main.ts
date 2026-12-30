@@ -15,6 +15,7 @@ const anchors: Anchor[] = serverList;
 const STAGES: Record<Stage, string> = {
   scouts: "Sweeping the world",
   nearby: "Getting warmer",
+  steady: "Your connection is jumpy, so timing them again",
   refine: "Double-checking the closest servers",
 };
 /** The globe turns towards the guess once this many servers have answered. */
@@ -229,7 +230,8 @@ async function play() {
   let stage: Stage = "scouts";
   const heard = new Set<string>();
   const showStatus = () => {
-    status.textContent = `${STAGES[stage]}… ${heard.size} of ${PLANNED} servers, picked from ${anchors.length}`;
+    const count = stage === "scouts" || stage === "nearby" ? ` ${heard.size} of ${PLANNED} servers, picked from ${anchors.length}` : "";
+    status.textContent = `${STAGES[stage]}…${count}`;
   };
   let facing: Estimate["center"] | null = null;
 

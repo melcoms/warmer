@@ -14,12 +14,16 @@ const CONCURRENCY = 6;
 /** Second round: the nearest servers set the answer, so they are timed again, one at a time. */
 const REFINE_SERVERS = 8;
 const REFINE_SAMPLES = 4;
+/** On a jumpy connection every server that counts is timed again this many times, well after the first go. */
+const STEADY_SAMPLES = 4;
+/** A connection is jumpy if a typical reply takes this much longer than the same server's fastest, ms. */
+const JUMPY_MS = 6;
 const TIMEOUT_MS = 6000;
 const ESTIMATE_GAP_MS = 120;
 const BURST_MIN_SAMPLES = 4;
 const BURST_MAX_SAMPLES = 8;
 
-export type Stage = "scouts" | "nearby" | "refine";
+export type Stage = "scouts" | "nearby" | "refine" | "steady";
 
 export interface RunOptions {
   anchors: Anchor[];
@@ -230,7 +234,14 @@ interface ProbeOutcome extends TimedSample {
   sawZeroWall: boolean;
   rawWallDeltas: number[];
   burstDt: number;
+  /** How much longer the middle reply took than the fastest, ms. */
+  spreadMs: number;
 }
+
+const middle = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1] ?? 0;
+
+/** Phones on mobile data say so in some browsers. */
+const onMobileData = () => (navigator as Navigator & { connection?: { type?: string } }).connection?.type === "cellular";
 
 async function probe(
   anchor: Anchor,
@@ -246,6 +257,7 @@ async function probe(
   let sawZeroWall = false;
   let burstDt = 0;
   const rawWallDeltas: number[] = [];
+  const replies: number[] = [];
   const { nearMs, farMs } = getThresholds();
   for (let i = 0; i < SAMPLES && !cancelled(); i++) {
     let sample: TimedSample;
@@ -256,6 +268,7 @@ async function probe(
       continue;
     }
     if (Number.isFinite(sample.rttMs) && sample.rttMs > 0) {
+      replies.push(sample.rttMs);
       if (!sample.tao) rawWallDeltas.push(sample.rttMs);
       if (sample.rttMs < best) {
         best = sample.rttMs;
@@ -296,7 +309,8 @@ async function probe(
     }
   }
   if (!Number.isFinite(best)) throw new Error('Zero/invalid RTT');
-  return { rttMs: best, tao: bestTao, sawZeroWall, rawWallDeltas, burstDt };
+  const spreadMs = replies.length > 1 ? middle(replies) - Math.min(...replies) : 0;
+  return { rttMs: best, tao: bestTao, sawZeroWall, rawWallDeltas, burstDt, spreadMs };
 }
 
 /** One full measurement. Resolves with every reply and the final estimate (null if nobody answered). */
@@ -306,6 +320,7 @@ export async function run(opts: RunOptions): Promise<{ results: PingResult[]; es
   let remaining = opts.anchors.filter((a) => !a.trial);
   const succeeded: Anchor[] = [];
   const all: PingResult[] = [];
+  const spreads: number[] = [];
 
   let minRtt = Infinity;
   const getThresholds = () =>
@@ -360,6 +375,7 @@ export async function run(opts: RunOptions): Promise<{ results: PingResult[]; es
         if (outcome.rawWallDeltas.length > 0 || outcome.sawZeroWall) noteWallTiming(outcome);
         minRtt = Math.min(minRtt, outcome.rttMs);
         succeeded.push(anchor);
+        spreads.push(outcome.spreadMs);
         const result = toPingResult(anchor, outcome.rttMs, outcome.tao, outcome.tao ? undefined : noiseFloor());
         all.push(result);
         const due = all.length <= 6 || performance.now() - lastEstimateAt >= ESTIMATE_GAP_MS;
@@ -418,6 +434,35 @@ export async function run(opts: RunOptions): Promise<{ results: PingResult[]; es
     }
   };
 
+  /** Goes round again when replies are jumpy: a later go can catch each server at a quieter moment. */
+  const steady = async () => {
+    const queue = all.filter((r) => !r.anchor.trial).map((r) => r.anchor);
+    const worker = async () => {
+      for (let anchor = queue.shift(); anchor; anchor = queue.shift()) {
+        const index = all.findIndex((r) => r.anchor.id === anchor!.id);
+        let best = all[index].rttMs;
+        let tao = all[index].tao;
+        try {
+          for (let i = 0; i < STEADY_SAMPLES; i++) {
+            const sample = await timer(anchor.url, signal, TIMEOUT_MS);
+            if (sample.rttMs > 0 && sample.rttMs < best) {
+              best = sample.rttMs;
+              tao = sample.tao;
+            }
+          }
+        } catch {
+          // Keep whatever was learnt before it failed.
+        }
+        if (best >= all[index].rttMs) continue;
+        all[index] = toPingResult(anchor, best, tao, tao ? undefined : noiseFloor());
+        stale = true;
+        if (performance.now() - lastEstimateAt >= ESTIMATE_GAP_MS) opts.onReply(all[index], all, recompute());
+      }
+    };
+    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    if (stale) recompute();
+  };
+
   try {
     opts.onStage("scouts");
     await ask(pickSpread(remaining, SCOUTS));
@@ -430,6 +475,10 @@ export async function run(opts: RunOptions): Promise<{ results: PingResult[]; es
     }
     guess = current();
     if (guess) await ask(pickNear(opts.anchors.filter((a) => a.trial), [], guess.center, TRIALS));
+    if (all.length > 0 && (onMobileData() || middle(spreads) > JUMPY_MS)) {
+      opts.onStage("steady");
+      await steady();
+    }
     opts.onStage("refine");
     await refine();
   } finally {
