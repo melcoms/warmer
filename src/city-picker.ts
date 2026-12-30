@@ -15,7 +15,7 @@ const plain = (text: string) =>
 const searchable = CITIES.map((city) => ({ city, key: cityKey(city), text: plain(cityKey(city)) }));
 
 /** A text box with city suggestions: the closest to `near()` when empty, matches once you type. */
-export function createCityPicker(input: HTMLInputElement, list: HTMLUListElement, near: () => LatLon | null, onEdit: () => void) {
+export function createCityPicker(input: HTMLInputElement, list: HTMLUListElement, near: () => LatLon | null, onEdit: () => void, onChoose: () => void) {
   let active = -1;
 
   const close = () => {
@@ -41,6 +41,7 @@ export function createCityPicker(input: HTMLInputElement, list: HTMLUListElement
     input.value = key;
     onEdit();
     close();
+    onChoose();
   };
 
   const open = () => {

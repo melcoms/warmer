@@ -3,7 +3,7 @@ import { bigCityNear, cityKey, findCity, nearestCity } from "./cities.ts";
 import { createCityPicker } from "./city-picker.ts";
 import { decodePeople, setLand, setLearner, setPeople, warmPrior } from "./estimator.ts";
 import { haversineKm } from "./geo.ts";
-import { createGlobe } from "./globe.ts";
+import { createGlobe, REVEAL_MS } from "./globe.ts";
 import { createMask, type LandFile } from "./land.ts";
 import { createLearner, MAX_CITY_KM, type GameUpload, type LearnedRoute } from "./learn.ts";
 import { run, type Stage } from "./probe/index.ts";
@@ -23,11 +23,29 @@ const FOLLOW_KM = 1200;
 /** Furthest we'll reach from the guess for a city people have heard of. */
 const NAME_WITHIN_KM = 150;
 
+/** The page shows one of these at a time. Parts of the page list the views they belong to in data-on. */
+type View = "start" | "measuring" | "answer" | "result";
+const RUN_LABEL: Record<View, string> = {
+  start: "Find me",
+  measuring: "Find me",
+  answer: "Skip and play again",
+  result: "Play again",
+};
+/** Being this close is as warm as it gets, and this far off is stone cold. */
+const HOT_KM = 60;
+const COLD_KM = 5000;
+
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const panel = $("panel");
 const runButton = $<HTMLButtonElement>("run");
 const status = $("status");
-const answer = $("answer");
-const detail = $("detail");
+const progress = $("progress");
+const place = $("place");
+const region = $("region");
+const margin = $("margin");
+const result = $("result");
+const miss = $("miss");
+const truth = $("truth");
 const form = $<HTMLFormElement>("confirm");
 const cityInput = $<HTMLInputElement>("city");
 const locateButton = $<HTMLButtonElement>("locate");
@@ -36,6 +54,11 @@ const submitButton = $<HTMLButtonElement>("submit");
 const verdict = $("verdict");
 const serversBox = $<HTMLDetailsElement>("servers");
 const serversBody = serversBox.querySelector("tbody")!;
+/** Phones get a sheet at the bottom instead of a side panel. Same width as in style.css. */
+const PHONE = matchMedia("(max-width: 760px)");
+const CALM = matchMedia("(prefers-reduced-motion: reduce)");
+const PRESS = matchMedia("(pointer: coarse)").matches ? "tap" : "click";
+cityInput.placeholder = `Your city, or ${PRESS} the globe`;
 
 /** The city in the box came from the device and hasn't been changed since. */
 let fromDevice = false;
@@ -45,6 +68,43 @@ const globe = createGlobe($<HTMLCanvasElement>("globe"), (at) => {
   if (!finished || form.hidden || submitButton.disabled) return;
   fillCity(at);
 });
+
+function show(view: View) {
+  document.body.dataset.view = view;
+  for (const part of document.querySelectorAll<HTMLElement>("[data-on]")) {
+    part.hidden = !part.dataset.on!.split(" ").includes(view);
+  }
+  runButton.textContent = RUN_LABEL[view];
+  panel.scrollTop = 0;
+}
+
+/** Colours the page and the globe, from 0 (cold) to 1 (hot). */
+function setHeat(heat: number) {
+  document.documentElement.style.setProperty("--heat", heat.toFixed(3));
+  globe.setHeat(heat);
+}
+
+/** 0 at COLD_KM or more, 1 at HOT_KM or less. */
+const warmth = (km: number) =>
+  Math.min(1, Math.max(0, Math.log(COLD_KM / Math.max(HOT_KM, km)) / Math.log(COLD_KM / HOT_KM)));
+
+/** Keeps the globe in the middle of whatever the panel leaves free. */
+function placeGlobe() {
+  if (document.body.classList.contains("searching")) return;
+  const { top, right } = panel.getBoundingClientRect();
+  if (PHONE.matches) globe.setCovered(0, innerHeight - top);
+  else globe.setCovered(right, 0);
+}
+new ResizeObserver(placeGlobe).observe(panel);
+addEventListener("resize", placeGlobe);
+placeGlobe();
+
+/** Large text shrinks to fit its longest word. */
+function setBig(el: HTMLElement, text: string, extraLetters = 0) {
+  el.textContent = text;
+  const longest = Math.max(...text.split(/[\s-]+/).map((word) => word.length));
+  el.closest<HTMLElement>(".big")!.style.setProperty("--letters", String(Math.max(6, longest + extraLetters)));
+}
 
 /** Puts the nearest city in the box. False if there isn't one close enough. */
 function fillCity(at: LatLon): boolean {
@@ -84,7 +144,16 @@ function useMyLocation() {
 
 createCityPicker(cityInput, $<HTMLUListElement>("cities"), () => finished?.estimate.center ?? null, () => {
   fromDevice = false;
+}, () => {
+  if (PHONE.matches) cityInput.blur();
 });
+// On phones the search takes over the screen while the keyboard is up.
+cityInput.addEventListener("focus", () => document.body.classList.toggle("searching", PHONE.matches));
+cityInput.addEventListener("blur", () => {
+  document.body.classList.remove("searching");
+  placeGlobe();
+});
+$("cancel").addEventListener("click", () => cityInput.blur());
 // Browsers only share a location with secure pages.
 locateButton.hidden = !(isSecureContext && "geolocation" in navigator);
 
@@ -108,7 +177,25 @@ const ready = Promise.allSettled([
   warmPrior();
 });
 
-const roundKm = (km: number) => (km < 100 ? Math.max(10, Math.round(km / 10) * 10) : Math.round(km / 50) * 50).toLocaleString("en");
+const roundKm = (km: number) => (km < 100 ? Math.max(10, Math.round(km / 10) * 10) : Math.round(km / 50) * 50);
+const roughly = (km: number) => roundKm(km).toLocaleString("en");
+
+/** Counts up to the distance while the globe draws the line. */
+function countUp(km: number) {
+  const game = finished;
+  const total = roundKm(km);
+  setBig(miss, total.toLocaleString("en"), 2);
+  if (CALM.matches) return;
+  const start = performance.now();
+  const step = (now: number) => {
+    if (finished !== game) return;
+    const t = Math.min(1, Math.max(0, now - start) / REVEAL_MS);
+    miss.textContent = Math.round(total * (1 - (1 - t) ** 3)).toLocaleString("en");
+    if (t < 1) requestAnimationFrame(step);
+  };
+  miss.textContent = "0";
+  requestAnimationFrame(step);
+}
 
 function renderServers(results: PingResult[]) {
   serversBody.replaceChildren(
@@ -131,10 +218,12 @@ function setFormDisabled(disabled: boolean) {
 async function play() {
   runButton.disabled = true;
   finished = null;
-  form.hidden = serversBox.hidden = true;
-  answer.textContent = detail.textContent = verdict.textContent = "";
+  show("measuring");
+  verdict.textContent = "";
   status.textContent = "Getting ready…";
+  progress.style.setProperty("--done", "0");
   globe.reset();
+  setHeat(0);
   await ready;
 
   let stage: Stage = "scouts";
@@ -153,6 +242,9 @@ async function play() {
     onReply(result, all, interim) {
       heard.add(result.anchor.id);
       showStatus();
+      const done = Math.min(1, heard.size / PLANNED);
+      progress.style.setProperty("--done", done.toFixed(3));
+      setHeat(0.35 * done + 0.55 * done * warmth(interim.radiusKm));
       globe.addReply(result);
       globe.setEstimate(all, interim, false);
       if (all.length >= FOLLOW_AFTER && (!facing || haversineKm(facing, interim.center) > FOLLOW_KM)) {
@@ -163,24 +255,27 @@ async function play() {
   });
 
   runButton.disabled = false;
-  runButton.textContent = "Play again";
   if (!estimate) {
+    show("start");
     status.textContent = "No servers answered. Check your connection, or an ad blocker may be in the way.";
     return;
   }
   finished = { results, estimate };
   globe.setEstimate(results, estimate, true);
   globe.flyTo(estimate.center, estimate.radiusKm < 300 ? 4 : estimate.radiusKm < 800 ? 2.6 : 1.5);
-  status.textContent = `${results.length} servers answered.`;
+  status.textContent = "";
   const { center, radiusKm, overheadMs } = estimate;
   const { city: near, km: nearKm } = bigCityNear(center, Math.min(radiusKm, NAME_WITHIN_KM));
-  answer.textContent = `You're somewhere near ${cityKey(near)}.`;
-  detail.textContent =
-    `Give or take ${roundKm(radiusKm + nearKm)} km.` +
+  setBig(place, near.name);
+  region.textContent = [near.region, near.country].filter(Boolean).join(", ");
+  margin.textContent =
+    `Give or take ${roughly(radiusKm + nearKm)} km, from ${results.length} servers.` +
     (overheadMs === undefined ? "" : ` Your connection adds about ${Math.round(overheadMs)} ms to every reply.`);
+  setHeat(0.35 + 0.55 * warmth(radiusKm));
   renderServers(results);
-  serversBox.hidden = form.hidden = false;
+  serversBox.open = false;
   setFormDisabled(false);
+  show("answer");
   cityInput.value = "";
   fromDevice = false;
 }
@@ -188,21 +283,33 @@ async function play() {
 async function confirmCity(event: SubmitEvent) {
   event.preventDefault();
   if (!finished) return;
+  if (PHONE.matches) cityInput.blur();
   const city = findCity(cityInput.value.trim());
   if (!city) {
-    verdict.textContent = "Pick a city from the list, or click the globe.";
+    verdict.textContent = `Pick a city from the list, or ${PRESS} the globe.`;
     return;
   }
   const { results, estimate } = finished;
   setFormDisabled(true);
   globe.setTruth(city);
   const missKm = Math.round(haversineKm(estimate.center, city));
-  const off = `The guess was ${roundKm(missKm)} km off.`;
+  truth.textContent = `from ${cityKey(city)}.`;
+  result.setAttribute("aria-label", `The guess was ${roughly(missKm)} km from ${cityKey(city)}.`);
+  verdict.textContent = "";
+  serversBox.open = false;
+  show("result");
+  setHeat(warmth(missKm));
+  countUp(missKm);
+  result.focus({ preventScroll: true });
+  const game = finished;
+  // The answer from the server may arrive after the player has started another game.
+  const say = (text: string) => {
+    if (finished === game) verdict.textContent = text;
+  };
   if (vpnInput.checked) {
-    verdict.textContent = `${off} VPN games aren't used for learning, so nothing was saved.`;
+    say("VPN games aren't used for learning, so nothing was saved.");
     return;
   }
-  verdict.textContent = off;
   const upload: GameUpload = {
     city: cityKey(city),
     missKm,
@@ -212,24 +319,26 @@ async function confirmCity(event: SubmitEvent) {
   try {
     const response = await fetch("/api/games", { method: "POST", body: JSON.stringify(upload) });
     if (response.ok) {
-      verdict.textContent = `${off} Thanks, games like this make guesses around here warmer.`;
+      say("Thanks, games like this make guesses around here warmer.");
       return;
     }
     const { error } = await response.json().catch(() => ({ error: "" }));
-    verdict.textContent =
+    say(
       error === "impossible"
         ? `Nice try. Some servers answered too quickly for you to be in ${city.name}, unless you're on a VPN.`
         : response.status === 429
-          ? `${off} That's a lot of games in a row, so this one wasn't saved.`
-          : `${off} It couldn't be saved.`;
+          ? "That's a lot of games in a row, so this one wasn't saved."
+          : "This game couldn't be saved.",
+    );
   } catch {
-    verdict.textContent = `${off} It couldn't be saved.`;
+    say("This game couldn't be saved.");
   }
 }
 
 runButton.addEventListener("click", () => {
   play().catch((error) => {
     console.error(error);
+    show("start");
     status.textContent = "Something went wrong. Try again.";
     runButton.disabled = false;
   });

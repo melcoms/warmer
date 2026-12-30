@@ -1,82 +1,182 @@
+@font-face {
+  font-family: Unbounded;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/unbounded-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+100-130, U+132-151, U+154-24F, U+1E00-1EFF;
+}
+@font-face {
+  font-family: Unbounded;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("./fonts/unbounded-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2013-2014, U+2018-201E, U+2026;
+}
+
+/* 0 is cold, 1 is hot. Registered so that changes to it fade. */
+@property --heat {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
 :root {
   color-scheme: dark;
-  --accent: #ff9d5c;
-  --muted: #8b93a3;
+  /* Cold blue, then pale amber, then orange. The globe uses the same three colours. */
+  --accent: color-mix(
+    in oklab,
+    #ff8a4c clamp(0%, (var(--heat) - 0.5) * 200%, 100%),
+    color-mix(in oklab, #6fb4ff clamp(0%, (0.5 - var(--heat)) * 200%, 100%), #f3d19a)
+  );
+  --muted: #98a1b2;
+  --field: #1c222d;
+  --display: Unbounded, system-ui, sans-serif;
+  transition: --heat 0.9s ease-out;
   font: 16px/1.5 system-ui, sans-serif;
-  background: #0a0c10;
-  color: #d9dde5;
+  background: #07090d;
+  color: #e2e6ee;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body {
-  display: grid;
-  grid-template-columns: 22rem 1fr;
-  height: 100dvh;
-  margin: 0;
-}
-main {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 2rem 1.5rem 1rem;
-  overflow-y: auto;
-}
+body { height: 100dvh; margin: 0; overflow: hidden; }
 #globe {
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
-  min-width: 0;
-  min-height: 0;
   touch-action: none;
   cursor: grab;
 }
 #globe:active { cursor: grabbing; }
-h1 { margin: 0; font-size: 2.2rem; line-height: 1.1; color: var(--accent); }
+
+main {
+  position: fixed;
+  top: 1.5rem;
+  left: 1.5rem;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: 23rem;
+  max-height: calc(100dvh - 3rem);
+  padding: 1.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 1.25rem;
+  background: rgb(13 16 23 / 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+main > * { flex-shrink: 0; }
+main > [data-on] { animation: rise 0.45s ease-out; }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(0.6rem); }
+}
+
 p { margin: 0; }
 p:empty { display: none; }
-#status { color: var(--muted); }
-#answer { font-size: 1.4rem; line-height: 1.25; }
-form { display: grid; gap: 0.6rem; margin-top: 0.75rem; }
+h1 {
+  margin: 0;
+  font: 800 1rem/1.1 var(--display);
+  color: var(--accent);
+}
+[data-view="start"] h1 { font-size: 2.4rem; }
+.intro { font-size: 1.05rem; }
+.big {
+  /* Shrinks so that the longest word, --letters long, fits on one line. */
+  font: 700 min(2.9rem, 125cqi / var(--letters, 8))/1.12 var(--display);
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.unit { font-size: 0.45em; }
+.note, #status, #region, #truth, #answer > p:first-child, #result > p:first-child { color: var(--muted); }
+#region:empty + .note { margin-top: 0.4rem; }
+#result:focus { outline: none; }
+#progress { height: 0.3rem; overflow: hidden; border-radius: 1rem; background: var(--field); }
+#progress::before {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform: translateX(calc((var(--done, 0) - 1) * 100%));
+  transition: transform 0.4s ease-out;
+}
+
+form { display: grid; gap: 0.7rem; }
 button, input { font: inherit; color: inherit; }
 button {
+  min-height: 2.9rem;
   padding: 0.6rem 1.1rem;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
+  background: var(--field);
   cursor: pointer;
 }
-.primary { background: var(--accent); color: #14100c; font-weight: 600; }
+.primary { background: var(--accent); color: #0c1016; font-weight: 650; }
 button:disabled, input:disabled { opacity: 0.5; cursor: default; }
-#city { width: 100%; padding: 0.55rem 0.75rem; border: 0; border-radius: 0.5rem; background: #1b2029; }
+/* Until a city is chosen, the location button is the main one and there's nothing to send. */
+form:has(#city:placeholder-shown) #locate { background: var(--accent); color: #0c1016; font-weight: 650; }
+form:has(#city:placeholder-shown) #submit { display: none; }
+/* While we're still asking for the city, playing again is only a way out. */
+[data-view="answer"] #run { background: none; color: var(--muted); font-weight: 400; min-height: 2.25rem; padding-block: 0.25rem; }
+
 .picker { position: relative; }
+#city { width: 100%; min-height: 2.9rem; padding: 0.55rem 0.9rem; border: 0; border-radius: 0.75rem; background: var(--field); }
+#cancel { display: none; }
 #cities {
-  position: absolute;
-  z-index: 1;
-  inset: calc(100% + 0.25rem) 0 auto;
-  max-height: 18rem;
-  margin: 0;
+  max-height: 15rem;
+  margin: 0.35rem 0 0;
   padding: 0.25rem;
   overflow-y: auto;
   list-style: none;
-  border-radius: 0.5rem;
-  background: #1b2029;
-  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.6);
+  border-radius: 0.75rem;
+  background: var(--field);
 }
-#cities li { padding: 0.5rem; border-radius: 0.35rem; cursor: pointer; }
-#cities li:hover, #cities li[aria-selected="true"] { background: #2c3340; }
-#locate { background: #1b2029; }
-.check { display: flex; gap: 0.5rem; align-items: center; }
-.check input { accent-color: var(--accent); }
+#cities li { padding: 0.55rem 0.65rem; border-radius: 0.5rem; cursor: pointer; }
+#cities li:hover, #cities li[aria-selected="true"] { background: #2d3543; }
+.check { display: flex; gap: 0.6rem; align-items: center; min-height: 2rem; }
+.check input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 .small { font-size: 0.8rem; color: var(--muted); }
 .small a { color: inherit; }
-summary { cursor: pointer; }
+summary { color: var(--muted); cursor: pointer; }
 table { width: 100%; margin-top: 0.5rem; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 th, td { padding: 0.2rem 0; text-align: left; }
 th { color: var(--muted); font-weight: 500; }
 :is(th, td):last-child { text-align: right; }
-footer { margin-top: auto; padding-top: 1rem; }
 
+/* Phones: the panel becomes a sheet at the bottom. Same width as PHONE in main.ts. */
 @media (max-width: 760px) {
-  body { grid-template-columns: 1fr; grid-template-rows: 50dvh 1fr; }
-  #globe { grid-row: 1; }
-  main { grid-row: 2; padding: 1rem 1.25rem; }
+  main {
+    inset: auto 0 0;
+    width: auto;
+    max-height: 60dvh;
+    gap: 0.75rem;
+    padding: 1.25rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
+    border-radius: 1.5rem 1.5rem 0 0;
+  }
+  body:not([data-view="start"]) h1 { display: none; }
+  [data-view="start"] h1 { font-size: 2rem; }
+  #cities li { padding-block: 0.8rem; }
+  .check { min-height: 2.75rem; }
+  summary { padding-block: 0.5rem; }
+
+  /* Choosing a city: the search fills the screen from the top, so the keyboard can't cover the list. */
+  .searching main {
+    inset: 0;
+    max-height: none;
+    padding-top: calc(1rem + env(safe-area-inset-top));
+    border-radius: 0;
+    background: #0d1017;
+  }
+  .searching main > :not(form), .searching form > :not(.picker) { display: none; }
+  .searching .picker { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; }
+  .searching #cancel { display: block; background: none; padding-inline: 0.5rem; }
+  .searching #cities { grid-column: 1 / -1; max-height: none; background: none; padding: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root, #progress::before { transition: none; }
+  main > [data-on] { animation: none; }
 }

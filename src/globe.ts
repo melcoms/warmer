@@ -7,8 +7,9 @@ import type { Estimate, LatLon, PingResult } from "./types.ts";
 const DOTS = 50_000; // over the whole globe, about 100 km apart; only the ones on land are kept
 const RAMP = ["#3a2622", "#6e2a1c", "#a63e22", "#d0592b", "#e98434", "#f4ab4a", "#fad188", "#fff3cf"];
 const COLOR = {
-  sea: "#0f131a",
-  land: "#46505f",
+  seaLit: "#182130",
+  sea: "#0a0e15",
+  land: "#47586f",
   ruledOut: "#232932",
   cable: "rgba(96, 140, 190, 0.28)",
   pulse: "#a9cdf5",
@@ -17,6 +18,15 @@ const COLOR = {
   guess: "#ff9d5c",
   truth: "#5ce09a",
 };
+/** Cold, in between and hot: the same three colours as --accent in style.css. */
+const HEAT = [
+  [111, 180, 255],
+  [243, 209, 154],
+  [255, 138, 76],
+];
+const STARS = 170;
+/** How long the line from the guess to the real city takes to draw. */
+export const REVEAL_MS = 1400;
 const MIN_ZOOM = 0.9;
 const MAX_ZOOM = 10;
 const RING_SWEEP_MS = 1100;
@@ -45,13 +55,24 @@ export interface Globe {
   /** A server answered: sweep its limit in. */
   addReply(result: PingResult): void;
   setEstimate(results: PingResult[], estimate: Estimate | null, final: boolean): void;
-  setTruth(at: LatLon | null): void;
+  /** Draws a line from the guess to the real city and shows both. */
+  setTruth(at: LatLon): void;
+  /** How warm the game is, 0 to 1. Colours the glow. */
+  setHeat(heat: number): void;
+  /** The part of the screen covered by the panel, px. The globe centres itself in the rest. */
+  setCovered(left: number, bottom: number): void;
   flyTo(at: LatLon, zoom: number): void;
   reset(): void;
 }
 
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const ease = (t: number) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+
+function heatColor(heat: number): string {
+  const at = Math.min(1, Math.max(0, heat)) * 2;
+  const from = Math.min(1, Math.floor(at));
+  return HEAT[from].map((c, i) => Math.round(c + (HEAT[from + 1][i] - c) * (at - from))).join(", ");
+}
 
 function landDots(mask: LandMask): Vec[] {
   const goldenAngle = 180 * (3 - Math.sqrt(5));
@@ -109,6 +130,15 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
   let estimate: Estimate | null = null;
   let final = false;
   let truth: Vec | null = null;
+  let truthSince = 0;
+  let heat = 0;
+  let heatShown = 0;
+  const stars = Array.from({ length: STARS }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    size: 0.6 + Math.random() * 0.9,
+    alpha: 0.12 + Math.random() * 0.4,
+  }));
 
   let view: LatLon = { lat: 25, lon: -30 };
   let zoom = 1;
@@ -118,6 +148,12 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
   let width = 0;
   let height = 0;
   let radius = 0;
+  /** Middle of the globe on screen. */
+  let midX = 0;
+  let midY = 0;
+  let covered = { left: 0, bottom: 0 };
+  /** Follows `covered` smoothly. Null until the first frame, which goes straight there. */
+  let coveredShown: { left: number; bottom: number } | null = null;
   // Which way the viewer looks, and which ways are right and up on screen.
   let forward: Vec = [1, 0, 0];
   let right: Vec = [0, 1, 0];
@@ -135,7 +171,14 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
   resize();
 
   const aim = () => {
-    radius = Math.min(width, height) * 0.45 * zoom;
+    if (!coveredShown || calm.matches) coveredShown = { ...covered };
+    coveredShown.left += (covered.left - coveredShown.left) * 0.1;
+    coveredShown.bottom += (covered.bottom - coveredShown.bottom) * 0.1;
+    const freeWidth = Math.max(1, width - coveredShown.left);
+    const freeHeight = Math.max(1, height - coveredShown.bottom);
+    midX = coveredShown.left + freeWidth / 2;
+    midY = freeHeight / 2;
+    radius = Math.min(freeWidth, freeHeight) * 0.43 * zoom;
     forward = toVec(view);
     right = [-Math.sin(view.lon * DEG), Math.cos(view.lon * DEG), 0];
     up = [
@@ -144,8 +187,8 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
       Math.cos(view.lat * DEG),
     ];
   };
-  const screenX = (v: Vec) => width / 2 + dot(v, right) * radius;
-  const screenY = (v: Vec) => height / 2 - dot(v, up) * radius;
+  const screenX = (v: Vec) => midX + dot(v, right) * radius;
+  const screenY = (v: Vec) => midY - dot(v, up) * radius;
 
   /** Adds a line to the current path, leaving out whatever is round the back. */
   const trace = (points: Vec[]) => {
@@ -203,6 +246,52 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
     ctx.arc(x, y, 3.5, 0, 2 * Math.PI);
     ctx.fillStyle = color;
     ctx.fill();
+  };
+
+  const drawStars = () => {
+    ctx.fillStyle = "#dfe8f7";
+    for (const star of stars) {
+      ctx.globalAlpha = star.alpha;
+      ctx.fillRect(star.x * width, star.y * height, star.size, star.size);
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  /** The glow around the globe, then the sea, lit from the upper left. */
+  const drawBody = () => {
+    const color = heatColor(heatShown);
+    const reach = radius * 1.28;
+    const glow = ctx.createRadialGradient(midX, midY, radius * 0.96, midX, midY, reach);
+    glow.addColorStop(0, `rgba(${color}, 0.42)`);
+    glow.addColorStop(0.3, `rgba(${color}, 0.13)`);
+    glow.addColorStop(1, `rgba(${color}, 0)`);
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(midX, midY, reach, 0, 2 * Math.PI);
+    ctx.fill();
+
+    const [litX, litY] = [midX - radius * 0.35, midY - radius * 0.4];
+    const sea = ctx.createRadialGradient(litX, litY, 0, litX, litY, radius * 1.5);
+    sea.addColorStop(0, COLOR.seaLit);
+    sea.addColorStop(1, COLOR.sea);
+    ctx.fillStyle = sea;
+    ctx.beginPath();
+    ctx.arc(midX, midY, radius, 0, 2 * Math.PI);
+    ctx.fill();
+  };
+
+  /** Darkens land and sea towards the rim, so the globe looks round, with a thin lit edge. */
+  const drawShade = () => {
+    const shade = ctx.createRadialGradient(midX, midY, radius * 0.62, midX, midY, radius);
+    shade.addColorStop(0, "rgba(5, 7, 12, 0)");
+    shade.addColorStop(1, "rgba(5, 7, 12, 0.6)");
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.arc(midX, midY, radius, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(${heatColor(heatShown)}, 0.35)`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
   };
 
   const drawDots = () => {
@@ -270,7 +359,7 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
     }
   };
 
-  const drawMarkers = () => {
+  const drawMarkers = (now: number) => {
     ctx.fillStyle = COLOR.server;
     for (const { anchor } of results) {
       const v = toVec(anchor);
@@ -283,9 +372,10 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
     const guess = toVec(estimate.center);
     stroke(circle(guess, Math.min(Math.PI * 0.98, estimate.radiusKm / EARTH_RADIUS_KM)), COLOR.guess, 1.5);
     if (truth) {
-      const from = truth;
-      stroke(Array.from({ length: 41 }, (_, i) => between(guess, from, i / 40)), COLOR.truth, 1.5, [5, 5]);
-      marker(truth, COLOR.truth);
+      const to = truth;
+      const drawn = calm.matches ? 1 : ease((now - truthSince) / REVEAL_MS);
+      stroke(Array.from({ length: 41 }, (_, i) => between(guess, to, (i / 40) * drawn)), COLOR.truth, 2, [5, 5]);
+      if (drawn >= 1) marker(truth, COLOR.truth);
     }
     marker(guess, COLOR.guess);
   };
@@ -303,16 +393,16 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
     } else if (spinning && !calm.matches) {
       view = { lat: view.lat, lon: view.lon + SPIN_DEG_PER_MS * elapsed };
     }
+    heatShown += (heat - heatShown) * (calm.matches ? 1 : 0.05);
     aim();
     ctx.clearRect(0, 0, width, height);
-    ctx.beginPath();
-    ctx.arc(width / 2, height / 2, radius, 0, 2 * Math.PI);
-    ctx.fillStyle = COLOR.sea;
-    ctx.fill();
+    drawStars();
+    drawBody();
     drawCables(now);
     drawDots();
+    drawShade();
     drawRings(now);
-    drawMarkers();
+    drawMarkers(now);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -354,8 +444,8 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
   canvas.addEventListener("pointerup", (e) => {
     pointers.delete(e.pointerId);
     if (travelled > 5) return;
-    const x = (e.offsetX - width / 2) / radius;
-    const y = (height / 2 - e.offsetY) / radius;
+    const x = (e.offsetX - midX) / radius;
+    const y = (midY - e.offsetY) / radius;
     const depth = 1 - x * x - y * y;
     if (depth <= 0) return;
     const z = Math.sqrt(depth);
@@ -377,6 +467,13 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
     },
     { passive: false },
   );
+
+  const fly = (at: LatLon, toZoom: number) => {
+    spinning = false;
+    const lon = ((((view.lon + 180) % 360) + 360) % 360) - 180;
+    view = { lat: view.lat, lon };
+    flight = { from: view, to: at, zoomFrom: zoom, zoomTo: toZoom, start: performance.now() };
+  };
 
   const clearHeat = () => {
     target.fill(0);
@@ -417,13 +514,19 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
       }
     },
     setTruth(at) {
-      truth = at ? toVec(at) : null;
+      truth = toVec(at);
+      truthSince = performance.now();
+      if (!estimate) return;
+      // Far enough out to fit both ends of the line.
+      const halfway = Math.sin(haversineKm(estimate.center, at) / EARTH_RADIUS_KM / 2);
+      fly(toLatLon(between(toVec(estimate.center), truth, 0.5)), Math.min(5, Math.max(1, 0.7 / Math.max(0.01, halfway))));
     },
-    flyTo(at, toZoom) {
-      spinning = false;
-      const lon = ((((view.lon + 180) % 360) + 360) % 360) - 180;
-      view = { lat: view.lat, lon };
-      flight = { from: view, to: at, zoomFrom: zoom, zoomTo: toZoom, start: performance.now() };
+    flyTo: fly,
+    setHeat(next) {
+      heat = next;
+    },
+    setCovered(left, bottom) {
+      covered = { left, bottom };
     },
     reset() {
       results = [];
@@ -431,6 +534,7 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
       estimate = null;
       final = false;
       truth = null;
+      heat = 0;
       clearHeat();
       spinning = true;
       flight = { from: view, to: { lat: 25, lon: view.lon }, zoomFrom: zoom, zoomTo: 1, start: performance.now() };
