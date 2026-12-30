@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Warmer</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <h1>Warmer</h1>
+    <p>Times round trips to servers around the world. Light in fibre can only go so fast, so each time limits how far away you can be.</p>
+    <button id="run">Start pinging</button>
+    <button id="copy" disabled>Copy results</button>
+    <p id="status" role="status">Ready.</p>
+    <div class="table">
+      <table>
+        <thead>
+          <tr><th>City</th><th>Region</th><th>Min ms</th><th>Median ms</th><th>Max km</th><th>Samples</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
