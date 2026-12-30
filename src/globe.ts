@@ -17,6 +17,7 @@ const COLOR = {
   ring: "207, 214, 222",
   guess: "#ff9d5c",
   truth: "#5ce09a",
+  route: "#c9a2ff",
 };
 /** Cold, in between and hot: the same three colours as --accent in style.css. */
 const HEAT = [
@@ -43,6 +44,14 @@ interface CableLine {
   phase: number;
 }
 
+/** A server's reply time in the mystery game: the city is somewhere inside its ring. */
+export interface Clue {
+  at: LatLon;
+  name: string;
+  /** Furthest the city can be from the server. */
+  km: number;
+}
+
 interface Ring {
   dir: Vec;
   angle: number;
@@ -57,6 +66,15 @@ export interface Globe {
   setEstimate(results: PingResult[], estimate: Estimate | null, final: boolean): void;
   /** Draws a line from the guess to the real city and shows both. */
   setTruth(at: LatLon): void;
+  /** Cities Warmer has learned. They glow while no game is running. */
+  setKnown(places: LatLon[]): void;
+  /** Draws a route in its own colour and turns to show both ends. */
+  showRoute(from: LatLon, to: LatLon): void;
+  setClues(clues: Clue[]): void;
+  /** Mystery guesses, coloured by how warm they were. */
+  setPins(pins: { at: LatLon; heat: number }[]): void;
+  /** Marks where the mystery city was. */
+  setAnswer(at: LatLon): void;
   /** How warm the game is, 0 to 1. Colours the glow. */
   setHeat(heat: number): void;
   /** The part of the screen covered by the panel, px. The globe centres itself in the rest. */
@@ -68,13 +86,14 @@ export interface Globe {
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const ease = (t: number) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
 
-function heatColor(heat: number): string {
+/** "r, g, b" for a warmth from 0 to 1. */
+export function heatColor(heat: number): string {
   const at = Math.min(1, Math.max(0, heat)) * 2;
   const from = Math.min(1, Math.floor(at));
   return HEAT[from].map((c, i) => Math.round(c + (HEAT[from + 1][i] - c) * (at - from))).join(", ");
 }
 
-function landDots(mask: LandMask): Vec[] {
+export function landDots(mask: LandMask): Vec[] {
   const goldenAngle = 180 * (3 - Math.sqrt(5));
   const dots: Vec[] = [];
   for (let i = 0; i < DOTS; i++) {
@@ -131,6 +150,11 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
   let final = false;
   let truth: Vec | null = null;
   let truthSince = 0;
+  let known: Vec[] = [];
+  let route: { from: Vec; to: Vec; since: number } | null = null;
+  let clues: { at: Vec; name: string; angle: number; born: number }[] = [];
+  let pins: { at: Vec; color: string }[] = [];
+  let answer: Vec | null = null;
   let heat = 0;
   let heatShown = 0;
   const stars = Array.from({ length: STARS }, () => ({
@@ -380,6 +404,61 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
     marker(guess, COLOR.guess);
   };
 
+  const drawKnown = (now: number) => {
+    if (estimate || clues.length > 0 || results.length > 0) return;
+    known.forEach((at, i) => {
+      if (dot(at, forward) <= 0) return;
+      const [x, y] = [screenX(at), screenY(at)];
+      const beat = calm.matches ? 0.7 : 0.7 + 0.3 * Math.sin(now / 700 + i * 1.7);
+      const reach = Math.max(10, radius * 0.05);
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, reach);
+      glow.addColorStop(0, `rgba(${heatColor(1)}, ${0.75 * beat})`);
+      glow.addColorStop(1, `rgba(${heatColor(1)}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - reach, y - reach, 2 * reach, 2 * reach);
+      ctx.beginPath();
+      ctx.arc(x, y, 2.2, 0, 2 * Math.PI);
+      ctx.fillStyle = "#fff3cf";
+      ctx.fill();
+    });
+  };
+
+  const drawRoute = (now: number) => {
+    if (!route) return;
+    const { from, to, since } = route;
+    const drawn = calm.matches ? 1 : ease((now - since) / REVEAL_MS);
+    stroke(Array.from({ length: 61 }, (_, i) => between(from, to, (i / 60) * drawn)), COLOR.route, 2.5);
+    marker(from, COLOR.truth);
+    if (drawn >= 1) marker(to, COLOR.route);
+  };
+
+  const drawClues = (now: number) => {
+    for (const { at, name, angle, born } of clues) {
+      const sweep = calm.matches ? 1 : ease((now - born) / RING_SWEEP_MS);
+      const wide = Math.min(Math.PI * 0.98, angle * 2.2);
+      stroke(circle(at, wide + (angle - wide) * sweep), `rgba(${COLOR.ring}, 0.5)`, 1.4);
+      if (dot(at, forward) <= 0) continue;
+      const [x, y] = [screenX(at), screenY(at)];
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, 2 * Math.PI);
+      ctx.fillStyle = COLOR.server;
+      ctx.fill();
+      ctx.font = "600 12px system-ui, sans-serif";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(7, 9, 13, 0.85)";
+      ctx.strokeText(name, x + 7, y + 4);
+      ctx.fillText(name, x + 7, y + 4);
+    }
+    for (const pin of pins) marker(pin.at, pin.color);
+    if (answer) marker(answer, COLOR.truth);
+  };
+
+  /** Turns to a view that fits both places. */
+  const flyToBoth = (a: Vec, b: Vec) => {
+    const halfway = Math.sin(Math.acos(Math.max(-1, Math.min(1, dot(a, b)))) / 2);
+    fly(toLatLon(between(a, b, 0.5)), Math.min(5, Math.max(1, 0.7 / Math.max(0.01, halfway))));
+  };
+
   let previous = performance.now();
   const frame = (now: number) => {
     const elapsed = Math.min(100, now - previous);
@@ -402,7 +481,10 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
     drawDots();
     drawShade();
     drawRings(now);
+    drawKnown(now);
     drawMarkers(now);
+    drawRoute(now);
+    drawClues(now);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -516,10 +598,30 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
     setTruth(at) {
       truth = toVec(at);
       truthSince = performance.now();
-      if (!estimate) return;
-      // Far enough out to fit both ends of the line.
-      const halfway = Math.sin(haversineKm(estimate.center, at) / EARTH_RADIUS_KM / 2);
-      fly(toLatLon(between(toVec(estimate.center), truth, 0.5)), Math.min(5, Math.max(1, 0.7 / Math.max(0.01, halfway))));
+      if (estimate) flyToBoth(toVec(estimate.center), truth);
+    },
+    setKnown(places) {
+      known = places.map(toVec);
+    },
+    showRoute(from, to) {
+      route = { from: toVec(from), to: toVec(to), since: performance.now() };
+      flyToBoth(route.from, route.to);
+    },
+    setClues(next) {
+      const before = new Map(clues.map((c) => [c.name, c.born]));
+      const now = performance.now();
+      clues = next.map(({ at, name, km }) => ({
+        at: toVec(at),
+        name,
+        angle: Math.min(Math.PI * 0.98, km / EARTH_RADIUS_KM),
+        born: before.get(name) ?? now,
+      }));
+    },
+    setPins(next) {
+      pins = next.map(({ at, heat }) => ({ at: toVec(at), color: `rgb(${heatColor(heat)})` }));
+    },
+    setAnswer(at) {
+      answer = toVec(at);
     },
     flyTo: fly,
     setHeat(next) {
@@ -534,6 +636,10 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
       estimate = null;
       final = false;
       truth = null;
+      route = null;
+      clues = [];
+      pins = [];
+      answer = null;
       heat = 0;
       clearHeat();
       spinning = true;

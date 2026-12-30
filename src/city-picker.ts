@@ -51,7 +51,7 @@ export function createCityPicker(input: HTMLInputElement, list: HTMLUListElement
     list.replaceChildren(
       ...keys.map((key, i) => {
         const li = document.createElement("li");
-        li.id = `city-${i}`;
+        li.id = `${list.id}-${i}`;
         li.role = "option";
         li.textContent = key;
         // Keep focus in the box, so the list doesn't close before the tap lands.

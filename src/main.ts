@@ -4,12 +4,15 @@ import { createCityPicker } from "./city-picker.ts";
 import { decodePeople, setLand, setLearner, setPeople, warmPrior } from "./estimator.ts";
 import { haversineKm } from "./geo.ts";
 import { createGlobe, REVEAL_MS } from "./globe.ts";
-import { createMask, type LandFile } from "./land.ts";
-import { createLearner, matchCity, MAX_CITY_KM, type GameUpload, type LearnedRoute } from "./learn.ts";
+import { createMask, type LandFile, type LandMask } from "./land.ts";
+import { createLearner, matchCity, MAX_CITY_KM, strangestRoute, type GameUpload, type LearnedRoute } from "./learn.ts";
+import { createMystery } from "./mystery.ts";
 import { run, type Stage } from "./probe/index.ts";
 import { PLANNED } from "./probe/plan.ts";
 import serverList from "./servers.json";
+import { LINK, openShare } from "./share.ts";
 import type { Anchor, Estimate, LatLon, PingResult } from "./types.ts";
+import { currentUnit, rounded, roughly, setUnit, unitName, type Unit } from "./units.ts";
 
 const anchors: Anchor[] = serverList;
 const STAGES: Record<Stage, string> = {
@@ -27,20 +30,17 @@ const NAME_WITHIN_KM = 150;
 const MATCH_KM = 40;
 
 /** The page shows one of these at a time. Parts of the page list the views they belong to in data-on. */
-type View = "start" | "measuring" | "answer" | "result";
-const RUN_LABEL: Record<View, string> = {
-  start: "Find me",
-  measuring: "Find me",
+type View = "start" | "measuring" | "answer" | "result" | "vpn" | "mystery" | "solved";
+const RUN_LABEL: Partial<Record<View, string>> = {
   answer: "Skip and play again",
   result: "Play again",
+  vpn: "Play again",
 };
 /** Being this close is as warm as it gets, and this far off is stone cold. */
 const HOT_KM = 60;
+/** Closer than this counts as the right city. */
+const SPOT_ON_KM = 5;
 const COLD_KM = 5000;
-
-type Unit = "mi" | "km";
-const UNIT_KEY = "unit";
-const KM_PER_MILE = 1.609344;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const panel = $("panel");
@@ -66,15 +66,17 @@ const PHONE = matchMedia("(max-width: 760px)");
 const CALM = matchMedia("(prefers-reduced-motion: reduce)");
 const PRESS = matchMedia("(pointer: coarse)").matches ? "tap" : "click";
 cityInput.placeholder = `Your city, or ${PRESS} the globe`;
+$<HTMLInputElement>("mystery-city").placeholder = `Which city? Or ${PRESS} the globe`;
 
 let learned: LearnedRoute[] = [];
+let land: LandMask | null = null;
 /** The city in the box came from the device and hasn't been changed since. */
 let fromDevice = false;
 let finished: { results: PingResult[]; estimate: Estimate } | null = null;
 
 const globe = createGlobe($<HTMLCanvasElement>("globe"), (at) => {
-  if (!finished || form.hidden || submitButton.disabled) return;
-  fillCity(at);
+  if (mystery.isOpen()) mystery.pick(at);
+  else if (finished && !form.hidden && !submitButton.disabled) fillCity(at);
 });
 
 function show(view: View) {
@@ -82,7 +84,7 @@ function show(view: View) {
   for (const part of document.querySelectorAll<HTMLElement>("[data-on]")) {
     part.hidden = !part.dataset.on!.split(" ").includes(view);
   }
-  runButton.textContent = RUN_LABEL[view];
+  runButton.textContent = RUN_LABEL[view] ?? "Find me";
   panel.scrollTop = 0;
 }
 
@@ -156,12 +158,15 @@ createCityPicker(cityInput, $<HTMLUListElement>("cities"), () => finished?.estim
   if (PHONE.matches) cityInput.blur();
 });
 // On phones the search takes over the screen while the keyboard is up.
-cityInput.addEventListener("focus", () => document.body.classList.toggle("searching", PHONE.matches));
-cityInput.addEventListener("blur", () => {
-  document.body.classList.remove("searching");
-  placeGlobe();
-});
-$("cancel").addEventListener("click", () => cityInput.blur());
+for (const picker of document.querySelectorAll(".picker")) {
+  const input = picker.querySelector("input")!;
+  input.addEventListener("focus", () => document.body.classList.toggle("searching", PHONE.matches));
+  input.addEventListener("blur", () => {
+    document.body.classList.remove("searching");
+    placeGlobe();
+  });
+  picker.querySelector(".cancel")!.addEventListener("click", () => input.blur());
+}
 // Browsers only share a location with secure pages.
 locateButton.hidden = !(isSecureContext && "geolocation" in navigator);
 
@@ -174,7 +179,8 @@ async function load<T>(path: string, cache?: RequestCache): Promise<T> {
 // Everything here is optional: if a file is missing, the guess just gets a little worse.
 const ready = Promise.allSettled([
   load<LandFile>("/data/land.json").then((file) => {
-    globe.setLand(createMask(file.land));
+    land = createMask(file.land);
+    globe.setLand(land);
     setLand(createMask(file.coast));
   }),
   load<Parameters<typeof decodePeople>[0]>("/data/people.json").then((file) => setPeople(decodePeople(file))),
@@ -182,39 +188,41 @@ const ready = Promise.allSettled([
   load<LearnedRoute[]>("/api/learned", "no-store").then((routes) => {
     learned = routes;
     setLearner(createLearner(routes));
+    const cities = [...new Set(routes.map(([city]) => city))].map(findCity).filter((c) => c !== undefined);
+    globe.setKnown(cities);
+    if (cities.length > 0) {
+      $("known").textContent =
+        cities.length === 1
+          ? "Warmer has learned one city so far. It glows on the globe."
+          : `Warmer has learned ${cities.length} cities so far. They glow on the globe.`;
+    }
   }),
 ]).then((loaded) => {
   for (const l of loaded) if (l.status === "rejected") console.warn("Carrying on without:", l.reason);
   warmPrior();
 });
 
-/** Miles unless the player picked kilometres here before. */
-let unit: Unit = "mi";
-try {
-  if (localStorage.getItem(UNIT_KEY) === "km") unit = "km";
-} catch {
-  // Storage can be blocked. Miles it is.
-}
-const unitName = () => (unit === "mi" ? "miles" : "km");
-/** A distance in the player's unit, rounded to 10 when small and to 50 from 100 up. */
-function rounded(km: number): number {
-  const d = unit === "mi" ? km / KM_PER_MILE : km;
-  return d < 100 ? Math.max(10, Math.round(d / 10) * 10) : Math.round(d / 50) * 50;
-}
-function roughly(km: number): string {
-  return `${rounded(km).toLocaleString("en")} ${unitName()}`;
-}
-
 /** What the page is showing, kept so that it can be written again in the other unit. */
 let guessed: { km: number; servers: number; delayMs?: number; matched: boolean } | null = null;
 let missed: { km: number; from: string } | null = null;
+let strange: ReturnType<typeof strangestRoute>;
+let strangeFrom: LatLon | null = null;
+let vpnMiss: { km: number; from: string } | null = null;
 let count = 0;
+
+const mystery = createMystery({
+  globe,
+  show,
+  setHeat,
+  setBig,
+  share: (card, text) => void openShare(card, text, land),
+});
 
 function writeDistances() {
   for (const button of document.querySelectorAll<HTMLElement>("[data-unit]")) {
-    button.setAttribute("aria-pressed", String(button.dataset.unit === unit));
+    button.setAttribute("aria-pressed", String(button.dataset.unit === currentUnit()));
   }
-  for (const el of document.querySelectorAll<HTMLElement>("[data-mi]")) el.textContent = el.dataset[unit]!;
+  for (const el of document.querySelectorAll<HTMLElement>("[data-mi]")) el.textContent = el.dataset[currentUnit()]!;
   $("unit").textContent = unitName();
   if (guessed) {
     margin.textContent =
@@ -223,20 +231,26 @@ function writeDistances() {
       (guessed.delayMs === undefined ? "" : ` Your connection adds about ${Math.round(guessed.delayMs)} ms to every reply.`);
   }
   if (missed) {
-    result.setAttribute("aria-label", `The guess was ${roughly(missed.km)} from ${missed.from}.`);
+    const spotOn = missed.km < SPOT_ON_KM;
+    result.setAttribute("aria-label", spotOn ? `Spot on: ${missed.from}.` : `The guess was ${roughly(missed.km)} from ${missed.from}.`);
+    truth.textContent = spotOn ? `It's ${missed.from}.` : `from ${missed.from}.`;
     count++; // stops any count that is still running
-    setBig(miss, rounded(missed.km).toLocaleString("en"), 3);
+    $("unit").hidden = spotOn;
+    setBig(miss, spotOn ? "Spot on" : rounded(missed.km).toLocaleString("en"), spotOn ? 0 : 3);
   }
+  if (strange) {
+    const { anchor, km, seemsKm } = strange;
+    const ms = finished?.results.find((r) => r.anchor.id === anchor.id)?.rttMs ?? 0;
+    $("strange-text").textContent =
+      `Your strangest route goes to ${anchor.city}. It's ${roughly(km)} away, but took ${Math.round(ms)} ms to answer, as if it were ${roughly(seemsKm)} away.`;
+  }
+  if (vpnMiss) $("vpn-detail").textContent = `That's about ${roughly(vpnMiss.km)} from ${vpnMiss.from}. VPN games aren't saved.`;
+  mystery.describe();
 }
 $("units").addEventListener("click", (event) => {
   const picked = (event.target as HTMLElement).dataset.unit as Unit | undefined;
-  if (!picked || picked === unit) return;
-  unit = picked;
-  try {
-    localStorage.setItem(UNIT_KEY, unit);
-  } catch {
-    // It still changes for this visit.
-  }
+  if (!picked || picked === currentUnit()) return;
+  setUnit(picked);
   writeDistances();
 });
 writeDistances();
@@ -277,7 +291,10 @@ function setFormDisabled(disabled: boolean) {
 
 async function play() {
   runButton.disabled = true;
+  mystery.close();
   finished = null;
+  strange = undefined;
+  vpnMiss = null;
   show("measuring");
   verdict.textContent = "";
   status.textContent = "Getting ready…";
@@ -361,24 +378,32 @@ async function confirmCity(event: SubmitEvent) {
   setFormDisabled(true);
   globe.setTruth(city);
   const missKm = Math.round(haversineKm(estimate.center, city));
-  truth.textContent = `from ${cityKey(city)}.`;
-  missed = { km: missKm, from: cityKey(city) };
-  writeDistances();
   verdict.textContent = "";
   serversBox.open = false;
+  if (vpnInput.checked) {
+    vpnMiss = { km: missKm, from: city.name };
+    setBig($("vpn-place"), place.textContent!);
+    writeDistances();
+    setHeat(warmth(missKm));
+    show("vpn");
+    $("vpn-result").focus({ preventScroll: true });
+    return;
+  }
+  missed = { km: missKm, from: cityKey(city) };
+  const times = Object.fromEntries(results.map((r) => [r.anchor.id, r.rttMs]));
+  strange = strangestRoute(city, results.map((r) => r.anchor), times);
+  strangeFrom = city;
+  writeDistances();
   show("result");
+  $("strange").hidden = !strange;
   setHeat(warmth(missKm));
-  countUp(missKm);
+  if (missKm >= SPOT_ON_KM) countUp(missKm);
   result.focus({ preventScroll: true });
   const game = finished;
   // The answer from the server may arrive after the player has started another game.
   const say = (text: string) => {
     if (finished === game) verdict.textContent = text;
   };
-  if (vpnInput.checked) {
-    say("VPN games aren't used for learning, so nothing was saved.");
-    return;
-  }
   const upload: GameUpload = {
     city: cityKey(city),
     missKm,
@@ -394,7 +419,7 @@ async function confirmCity(event: SubmitEvent) {
     const { error } = await response.json().catch(() => ({ error: "" }));
     say(
       error === "impossible"
-        ? `Nice try. Some servers answered too quickly for you to be in ${city.name}, unless you're on a VPN.`
+        ? `Nice try. Some servers answered too quickly for you to be in ${city.name}, unless you're on a VPN that comes out near ${place.textContent}.`
         : response.status === 429
           ? "That's a lot of games in a row, so this one wasn't saved."
           : "This game couldn't be saved.",
@@ -411,6 +436,35 @@ runButton.addEventListener("click", () => {
     status.textContent = "Something went wrong. Try again.";
     runButton.disabled = false;
   });
+});
+$("strange-show").addEventListener("click", () => {
+  if (strange && strangeFrom) globe.showRoute(strangeFrom, strange.anchor);
+});
+$("share").addEventListener("click", () => {
+  if (!missed) return;
+  const spotOn = missed.km < SPOT_ON_KM;
+  const close = missed.km <= NAME_WITHIN_KM;
+  const lead = spotOn ? "Warmer guessed my city" : close ? "Warmer missed me by only" : "Warmer missed me by";
+  const big = spotOn ? "Spot on" : roughly(missed.km);
+  const text = `${lead}${spotOn ? "" : ` ${big}`}, just from how long servers took to answer. Can it find you? ${LINK}`;
+  const card = { lead, big, sub: "just from how long servers took to answer", heat: warmth(missed.km), ask: "Can it find you?" };
+  void openShare(card, text, land);
+});
+$("mystery").addEventListener("click", () => {
+  finished = null;
+  status.textContent = "";
+  mystery.start().catch((error) => {
+    console.error(error);
+    mystery.close();
+    show("start");
+    status.textContent = "The mystery city didn't load. Try again.";
+  });
+});
+$("home").addEventListener("click", () => {
+  mystery.close();
+  globe.reset();
+  setHeat(0);
+  show("start");
 });
 locateButton.addEventListener("click", useMyLocation);
 form.addEventListener("submit", confirmCity);

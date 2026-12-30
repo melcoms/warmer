@@ -27,10 +27,10 @@
   </head>
   <body data-view="start">
     <canvas id="globe" aria-label="Globe showing where you probably are"></canvas>
-    <!-- data-on lists the views each part belongs to: start, measuring, answer, result. -->
+    <!-- data-on lists the views each part belongs to: start, measuring, answer, result, vpn, mystery, solved. -->
     <main id="panel">
       <h1>Warmer</h1>
-      <div id="units" role="group" aria-label="Distances in" data-on="start answer result">
+      <div id="units" role="group" aria-label="Distances in" data-on="start answer result vpn solved">
         <button type="button" data-unit="mi" aria-pressed="true">mi</button>
         <button type="button" data-unit="km" aria-pressed="false">km</button>
       </div>
@@ -52,12 +52,19 @@
         <p id="truth"></p>
       </div>
 
+      <div id="vpn-result" role="group" tabindex="-1" data-on="vpn" hidden>
+        <p>Your VPN seems to come out near</p>
+        <p id="vpn-place" class="big"></p>
+        <p id="vpn-detail"></p>
+      </div>
+
       <form id="confirm" data-on="answer" hidden>
         <button id="locate" type="button" hidden>Use my location</button>
         <label for="city">Where are you really?</label>
         <div class="picker">
           <input
             id="city"
+            class="city"
             type="text"
             role="combobox"
             aria-controls="cities"
@@ -67,8 +74,8 @@
             enterkeyhint="done"
             placeholder="Search for your city"
           />
-          <button id="cancel" type="button">Cancel</button>
-          <ul id="cities" role="listbox" aria-label="Cities" hidden></ul>
+          <button class="cancel" type="button">Cancel</button>
+          <ul id="cities" class="cities" role="listbox" aria-label="Cities" hidden></ul>
         </div>
         <label class="check"><input id="vpn" type="checkbox" /> I'm on a VPN</label>
         <button id="submit" class="primary">Make it warmer</button>
@@ -76,7 +83,53 @@
       </form>
       <p id="verdict" role="status" data-on="answer result" hidden></p>
 
-      <button id="run" class="primary" data-on="start answer result">Find me</button>
+      <div id="strange" data-on="result" hidden>
+        <p id="strange-text"></p>
+        <button id="strange-show" type="button">Show me that route</button>
+      </div>
+      <button id="share" type="button" data-on="result" hidden>Share this result</button>
+
+      <div id="mystery-box" data-on="mystery" hidden>
+        <p id="mystery-title" class="title"></p>
+        <p class="note">A city is hiding inside every ring. The times are how long real servers took to answer from there. Lower is closer.</p>
+        <ul id="mystery-clues" class="chips" aria-label="Clues"></ul>
+        <ol class="guesses" data-guesses aria-label="Your guesses"></ol>
+      </div>
+      <form id="mystery-form" data-on="mystery" hidden>
+        <label for="mystery-city" id="mystery-left"></label>
+        <div class="picker">
+          <input
+            id="mystery-city"
+            class="city"
+            type="text"
+            role="combobox"
+            aria-controls="mystery-cities"
+            aria-expanded="false"
+            aria-autocomplete="list"
+            autocomplete="off"
+            enterkeyhint="done"
+            placeholder="Which city is it?"
+          />
+          <button class="cancel" type="button">Cancel</button>
+          <ul id="mystery-cities" class="cities" role="listbox" aria-label="Cities" hidden></ul>
+        </div>
+        <p id="mystery-note" role="status"></p>
+        <button class="primary">Guess</button>
+      </form>
+      <div id="solved" role="status" data-on="solved" hidden>
+        <p>It was</p>
+        <p id="mystery-answer" class="big"></p>
+        <p id="mystery-where"></p>
+        <p id="mystery-how" class="note"></p>
+        <ol class="guesses" data-guesses aria-label="Your guesses"></ol>
+      </div>
+      <button id="mystery-share" class="primary" type="button" data-on="solved" hidden>Share my result</button>
+      <p class="small" data-on="solved" hidden>A new city hides every day.</p>
+
+      <button id="run" class="primary" data-on="start answer result vpn">Find me</button>
+      <button id="mystery" type="button" data-on="start result vpn">Today's mystery city</button>
+      <button id="home" class="quiet" type="button" data-on="mystery solved" hidden>Let Warmer find me instead</button>
+      <p id="known" class="small" data-on="start"></p>
       <p class="small" data-on="start">Each server we time sees your IP address, as any website you visit does.</p>
 
       <details id="how" data-on="start">
@@ -95,11 +148,21 @@
           <tbody></tbody>
         </table>
       </details>
-      <footer class="small" data-on="start answer result">
+      <footer class="small" data-on="start answer result vpn mystery solved">
         Cables: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
         <a href="https://github.com/melcoms/warmer">Source on GitHub</a>
       </footer>
     </main>
+    <dialog id="share-box" aria-label="Share your result">
+      <canvas id="share-card" role="img"></canvas>
+      <div class="share-buttons">
+        <button id="share-send" class="primary" type="button" hidden>Share</button>
+        <button id="share-save" type="button">Save picture</button>
+        <button id="share-copy" type="button">Copy text</button>
+        <form method="dialog"><button class="quiet">Close</button></form>
+      </div>
+      <p id="share-note" role="status"></p>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

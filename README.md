@@ -19,6 +19,14 @@ When you confirm your city, it saves the city, your internet provider, the week,
 
 Once an hour it works out how much further than expected each server seems from each city and provider, once there are at least 3 games to go on. Single games are deleted after about four weeks. A learned route is deleted after 26 weeks without an update.
 
+## Mystery city
+
+A new hidden city every day, and six guesses to find it. The clues are real times from that city to servers around the world, measured with [RIPE Atlas](https://atlas.ripe.net/). They're in `public/data/mystery.json`, lightly encoded so the answers aren't easy to read by accident.
+
+## Sharing
+
+Results can be shared as a picture. It never names or shows a place.
+
 ## Run it
 
 ```sh
