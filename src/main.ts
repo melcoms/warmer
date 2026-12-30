@@ -212,7 +212,7 @@ async function confirmCity(event: SubmitEvent) {
   try {
     const response = await fetch("/api/games", { method: "POST", body: JSON.stringify(upload) });
     if (response.ok) {
-      verdict.textContent = `${off} Thanks, the next guess around here will be a little warmer.`;
+      verdict.textContent = `${off} Thanks, games like this make guesses around here warmer.`;
       return;
     }
     const { error } = await response.json().catch(() => ({ error: "" }));
