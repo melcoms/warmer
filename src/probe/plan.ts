@@ -18,8 +18,11 @@ export const NEAR_ROUNDS = [24, 14];
 export const PER_PLACE = 2;
 export const SAME_PLACE_KM = 60;
 
+/** Servers on trial that are timed as well, nearest the fix first. */
+export const TRIALS = 12;
+
 /** How many servers a run asks, at most. */
-export const PLANNED = SCOUTS + REGIONAL_SCOUTS + NEAR_ROUNDS.reduce((a, b) => a + b, 0);
+export const PLANNED = SCOUTS + REGIONAL_SCOUTS + NEAR_ROUNDS.reduce((a, b) => a + b, 0) + TRIALS;
 
 /** High-capacity Tier-1 cloud providers eligible for round-1 global scouting. */
 export const SCOUT_PROVIDERS = new Set([

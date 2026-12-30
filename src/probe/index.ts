@@ -3,7 +3,7 @@
 import { estimate, toPingResult } from "../estimator.ts";
 import { haversineKm } from "../geo.ts";
 import type { Anchor, Estimate, PingResult } from "../types.ts";
-import { NEAR_ROUNDS, pickNear, pickRegional, pickSpread, SAME_PLACE_KM, SCOUTS } from "./plan.ts";
+import { NEAR_ROUNDS, pickNear, pickRegional, pickSpread, SAME_PLACE_KM, SCOUTS, TRIALS } from "./plan.ts";
 
 const SAMPLES = 4;
 /** Baseline adaptive windows above running minRtt so mobile/Starlink/VPN users still sample nearby hosts. */
@@ -303,7 +303,7 @@ async function probe(
 export async function run(opts: RunOptions): Promise<{ results: PingResult[]; estimate: Estimate | null }> {
   const { signal } = new AbortController();
   const never = () => false;
-  let remaining = opts.anchors;
+  let remaining = opts.anchors.filter((a) => !a.trial);
   const succeeded: Anchor[] = [];
   const all: PingResult[] = [];
 
@@ -317,7 +317,7 @@ export async function run(opts: RunOptions): Promise<{ results: PingResult[]; es
   let lastEstimateAt = 0;
   let stale = false;
   const recompute = (): Estimate => {
-    last = estimate(all);
+    last = estimate(all.filter((r) => !r.anchor.trial));
     lastEstimateAt = performance.now();
     stale = false;
     return last;
@@ -428,6 +428,8 @@ export async function run(opts: RunOptions): Promise<{ results: PingResult[]; es
       guess = current();
       if (guess) await ask(pickNear(remaining, succeeded, guess.center, count));
     }
+    guess = current();
+    if (guess) await ask(pickNear(opts.anchors.filter((a) => a.trial), [], guess.center, TRIALS));
     opts.onStage("refine");
     await refine();
   } finally {

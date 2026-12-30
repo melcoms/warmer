@@ -6,7 +6,7 @@ Light in fibre covers about 200 km per ms, so every 1 ms of round trip puts you 
 
 ## How it guesses
 
-1. Times about 70 of 439 servers, starting worldwide and narrowing in.
+1. Times about 80 of 439 servers, starting worldwide and narrowing in. Servers marked `trial` are timed and saved but kept out of the guess, until saved games show that they help.
 2. Rules out everywhere that would need faster-than-light replies.
 3. Finds the spot that best explains the times, allowing for your connection's own delay and for routes that aren't straight.
 4. Corrects for routes that past games showed to be slower or faster than expected from there.

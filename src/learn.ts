@@ -54,11 +54,11 @@ export function extraDistances(from: LatLon, anchors: Anchor[], times: Times): M
   const rows = anchors.map((a) => {
     const km = haversineKm(from, a);
     const expectedMs = STRETCH * MS_PER_KM * (km + NEAR_EXTRA * Math.min(km, NEAR_KM));
-    return { id: a.id, km, expectedMs, leftoverMs: times[a.id] - expectedMs };
+    return { id: a.id, km, expectedMs, leftoverMs: times[a.id] - expectedMs, trial: a.trial };
   });
   const sharedDelay = Math.max(
     0,
-    weightedMedian(rows.map((r) => ({ value: r.leftoverMs, weight: 1 / (2 + 0.2 * r.expectedMs) ** 2 }))),
+    weightedMedian(rows.map((r) => ({ value: r.leftoverMs, weight: r.trial ? 0 : 1 / (2 + 0.2 * r.expectedMs) ** 2 }))),
   );
   return new Map(
     rows.map((r) => {
@@ -75,7 +75,7 @@ const BLEND_MAX_KM = 500;
 /** Games on other internet providers still help, but less. */
 const OTHER_ISP_WEIGHT = 0.3;
 /** With this many games, a learned route is trusted half as much as it ever will be. */
-const HALF_TRUST_GAMES = 5;
+const HALF_TRUST_GAMES = 2;
 
 export function createLearner(routes: LearnedRoute[]): RouteLearner {
   const cities = new Map<string, { at: LatLon; routes: LearnedRoute[] }>();

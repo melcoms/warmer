@@ -229,7 +229,7 @@ async function play() {
   let stage: Stage = "scouts";
   const heard = new Set<string>();
   const showStatus = () => {
-    status.textContent = `${STAGES[stage]}… ${heard.size} of about ${PLANNED} servers`;
+    status.textContent = `${STAGES[stage]}… ${heard.size} of ${PLANNED} servers, picked from ${anchors.length}`;
   };
   let facing: Estimate["center"] | null = null;
 
@@ -269,7 +269,7 @@ async function play() {
   setBig(place, near.name);
   region.textContent = [near.region, near.country].filter(Boolean).join(", ");
   margin.textContent =
-    `Give or take ${roughly(radiusKm + nearKm)} km, from ${results.length} servers.` +
+    `Give or take ${roughly(radiusKm + nearKm)} km, from ${estimate.calibrated.length} servers.` +
     (overheadMs === undefined ? "" : ` Your connection adds about ${Math.round(overheadMs)} ms to every reply.`);
   setHeat(0.35 + 0.55 * warmth(radiusKm));
   renderServers(results);

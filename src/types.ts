@@ -21,6 +21,8 @@ export interface Anchor extends LatLon {
   uncertaintyKm: number;
   /** Network round trips one timed request costs, if the server doesn't keep connections open. */
   roundTrips?: number;
+  /** Timed and saved, but kept out of the guess until saved games show that it helps. */
+  trial?: boolean;
 }
 
 export interface PingResult {
