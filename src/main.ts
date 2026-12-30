@@ -36,6 +36,10 @@ const RUN_LABEL: Record<View, string> = {
 const HOT_KM = 60;
 const COLD_KM = 5000;
 
+type Unit = "mi" | "km";
+const UNIT_KEY = "unit";
+const KM_PER_MILE = 1.609344;
+
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const panel = $("panel");
 const runButton = $<HTMLButtonElement>("run");
@@ -112,7 +116,7 @@ function fillCity(at: LatLon): boolean {
   fromDevice = false;
   const { city, km } = nearestCity(at);
   if (km > MAX_CITY_KM) {
-    verdict.textContent = `There's no city on our list within ${MAX_CITY_KM} km of there.`;
+    verdict.textContent = `There's no city on our list within ${roughly(MAX_CITY_KM)} of there.`;
     return false;
   }
   cityInput.value = cityKey(city);
@@ -178,18 +182,66 @@ const ready = Promise.allSettled([
   warmPrior();
 });
 
-const roundKm = (km: number) => (km < 100 ? Math.max(10, Math.round(km / 10) * 10) : Math.round(km / 50) * 50);
-const roughly = (km: number) => roundKm(km).toLocaleString("en");
+/** Miles unless the player picked kilometres here before. */
+let unit: Unit = "mi";
+try {
+  if (localStorage.getItem(UNIT_KEY) === "km") unit = "km";
+} catch {
+  // Storage can be blocked. Miles it is.
+}
+const unitName = () => (unit === "mi" ? "miles" : "km");
+/** A distance in the player's unit, rounded to 10 when small and to 50 from 100 up. */
+function rounded(km: number): number {
+  const d = unit === "mi" ? km / KM_PER_MILE : km;
+  return d < 100 ? Math.max(10, Math.round(d / 10) * 10) : Math.round(d / 50) * 50;
+}
+function roughly(km: number): string {
+  return `${rounded(km).toLocaleString("en")} ${unitName()}`;
+}
+
+/** What the page is showing, kept so that it can be written again in the other unit. */
+let guessed: { km: number; servers: number; delayMs?: number } | null = null;
+let missed: { km: number; from: string } | null = null;
+let count = 0;
+
+function writeDistances() {
+  for (const button of document.querySelectorAll<HTMLElement>("[data-unit]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.unit === unit));
+  }
+  for (const el of document.querySelectorAll<HTMLElement>("[data-mi]")) el.textContent = el.dataset[unit]!;
+  $("unit").textContent = unitName();
+  if (guessed) {
+    margin.textContent =
+      `Give or take ${roughly(guessed.km)}, from ${guessed.servers} servers.` +
+      (guessed.delayMs === undefined ? "" : ` Your connection adds about ${Math.round(guessed.delayMs)} ms to every reply.`);
+  }
+  if (missed) {
+    result.setAttribute("aria-label", `The guess was ${roughly(missed.km)} from ${missed.from}.`);
+    count++; // stops any count that is still running
+    setBig(miss, rounded(missed.km).toLocaleString("en"), 3);
+  }
+}
+$("units").addEventListener("click", (event) => {
+  const picked = (event.target as HTMLElement).dataset.unit as Unit | undefined;
+  if (!picked || picked === unit) return;
+  unit = picked;
+  try {
+    localStorage.setItem(UNIT_KEY, unit);
+  } catch {
+    // It still changes for this visit.
+  }
+  writeDistances();
+});
+writeDistances();
 
 /** Counts up to the distance while the globe draws the line. */
 function countUp(km: number) {
-  const game = finished;
-  const total = roundKm(km);
-  setBig(miss, total.toLocaleString("en"), 2);
   if (CALM.matches) return;
+  const mine = ++count;
+  const total = rounded(km);
   const start = performance.now();
   const step = (now: number) => {
-    if (finished !== game) return;
+    if (count !== mine) return;
     const t = Math.min(1, Math.max(0, now - start) / REVEAL_MS);
     miss.textContent = Math.round(total * (1 - (1 - t) ** 3)).toLocaleString("en");
     if (t < 1) requestAnimationFrame(step);
@@ -270,9 +322,9 @@ async function play() {
   const { city: near, km: nearKm } = bigCityNear(center, Math.min(radiusKm, NAME_WITHIN_KM));
   setBig(place, near.name);
   region.textContent = [near.region, near.country].filter(Boolean).join(", ");
-  margin.textContent =
-    `Give or take ${roughly(radiusKm + nearKm)} km, from ${estimate.calibrated.length} servers.` +
-    (overheadMs === undefined ? "" : ` Your connection adds about ${Math.round(overheadMs)} ms to every reply.`);
+  guessed = { km: radiusKm + nearKm, servers: estimate.calibrated.length, delayMs: overheadMs };
+  missed = null;
+  writeDistances();
   setHeat(0.35 + 0.55 * warmth(radiusKm));
   renderServers(results);
   serversBox.open = false;
@@ -296,7 +348,8 @@ async function confirmCity(event: SubmitEvent) {
   globe.setTruth(city);
   const missKm = Math.round(haversineKm(estimate.center, city));
   truth.textContent = `from ${cityKey(city)}.`;
-  result.setAttribute("aria-label", `The guess was ${roughly(missKm)} km from ${cityKey(city)}.`);
+  missed = { km: missKm, from: cityKey(city) };
+  writeDistances();
   verdict.textContent = "";
   serversBox.open = false;
   show("result");

@@ -59,6 +59,10 @@ main > [data-on] { animation: rise 0.45s ease-out; }
   from { opacity: 0; transform: translateY(0.6rem); }
 }
 
+#units { position: absolute; top: 1.35rem; right: 1.35rem; display: flex; padding: 0.15rem; border-radius: 0.6rem; background: var(--field); }
+#units button { min-height: 1.9rem; padding: 0 0.65rem; border-radius: 0.45rem; background: none; color: var(--muted); font-size: 0.85rem; }
+#units button[aria-pressed="true"] { background: #2d3543; color: #e2e6ee; }
+
 p { margin: 0; }
 p:empty { display: none; }
 h1 {
@@ -148,6 +152,8 @@ th { color: var(--muted); font-weight: 500; }
   [data-view="start"] h1 { font-size: 2rem; }
   #cities li { padding-block: 0.8rem; }
   .check { min-height: 2.75rem; }
+  #units { top: 1rem; right: 1rem; }
+  #units button { min-height: 2.4rem; padding-inline: 0.85rem; }
   summary { padding-block: 0.5rem; }
 
   /* Choosing a city: the search fills the screen from the top, so the keyboard can't cover the list. */
