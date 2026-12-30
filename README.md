@@ -11,6 +11,7 @@ Light in fibre covers about 200 km per ms, so every 1 ms of round trip puts you 
 3. On mobile data or a jumpy connection, times them all again and keeps the fastest.
 4. Finds the spot that best explains the times, allowing for your connection's own delay and for routes that aren't straight.
 5. Corrects for routes that past games showed to be slower or faster than expected from there.
+6. If the times clearly match earlier games from a city on the same internet provider, picks that city.
 
 ## How it learns
 

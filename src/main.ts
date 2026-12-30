@@ -5,7 +5,7 @@ import { decodePeople, setLand, setLearner, setPeople, warmPrior } from "./estim
 import { haversineKm } from "./geo.ts";
 import { createGlobe, REVEAL_MS } from "./globe.ts";
 import { createMask, type LandFile } from "./land.ts";
-import { createLearner, MAX_CITY_KM, type GameUpload, type LearnedRoute } from "./learn.ts";
+import { createLearner, matchCity, MAX_CITY_KM, type GameUpload, type LearnedRoute } from "./learn.ts";
 import { run, type Stage } from "./probe/index.ts";
 import { PLANNED } from "./probe/plan.ts";
 import serverList from "./servers.json";
@@ -23,6 +23,8 @@ const FOLLOW_AFTER = 6;
 const FOLLOW_KM = 1200;
 /** Furthest we'll reach from the guess for a city people have heard of. */
 const NAME_WITHIN_KM = 150;
+/** How far off we say we may be when the times match a city we know. */
+const MATCH_KM = 40;
 
 /** The page shows one of these at a time. Parts of the page list the views they belong to in data-on. */
 type View = "start" | "measuring" | "answer" | "result";
@@ -65,6 +67,7 @@ const CALM = matchMedia("(prefers-reduced-motion: reduce)");
 const PRESS = matchMedia("(pointer: coarse)").matches ? "tap" : "click";
 cityInput.placeholder = `Your city, or ${PRESS} the globe`;
 
+let learned: LearnedRoute[] = [];
 /** The city in the box came from the device and hasn't been changed since. */
 let fromDevice = false;
 let finished: { results: PingResult[]; estimate: Estimate } | null = null;
@@ -176,7 +179,10 @@ const ready = Promise.allSettled([
   }),
   load<Parameters<typeof decodePeople>[0]>("/data/people.json").then((file) => setPeople(decodePeople(file))),
   load<{ cables: { lines: number[][] }[] }>("/data/cables.json").then((file) => globe.setCables(file.cables)),
-  load<LearnedRoute[]>("/api/learned", "no-store").then((routes) => setLearner(createLearner(routes))),
+  load<LearnedRoute[]>("/api/learned", "no-store").then((routes) => {
+    learned = routes;
+    setLearner(createLearner(routes));
+  }),
 ]).then((loaded) => {
   for (const l of loaded) if (l.status === "rejected") console.warn("Carrying on without:", l.reason);
   warmPrior();
@@ -200,7 +206,7 @@ function roughly(km: number): string {
 }
 
 /** What the page is showing, kept so that it can be written again in the other unit. */
-let guessed: { km: number; servers: number; delayMs?: number } | null = null;
+let guessed: { km: number; servers: number; delayMs?: number; matched: boolean } | null = null;
 let missed: { km: number; from: string } | null = null;
 let count = 0;
 
@@ -213,6 +219,7 @@ function writeDistances() {
   if (guessed) {
     margin.textContent =
       `Give or take ${roughly(guessed.km)}, from ${guessed.servers} servers.` +
+      (guessed.matched ? " Your times match earlier games from there." : "") +
       (guessed.delayMs === undefined ? "" : ` Your connection adds about ${Math.round(guessed.delayMs)} ms to every reply.`);
   }
   if (missed) {
@@ -287,7 +294,7 @@ async function play() {
   };
   let facing: Estimate["center"] | null = null;
 
-  const { results, estimate } = await run({
+  const { results, estimate: worked } = await run({
     anchors,
     onStage(next) {
       stage = next;
@@ -309,20 +316,27 @@ async function play() {
   });
 
   runButton.disabled = false;
-  if (!estimate) {
+  if (!worked) {
     show("start");
     status.textContent = "No servers answered. Check your connection, or an ad blocker may be in the way.";
     return;
   }
+  const known = matchCity(
+    learned,
+    worked.center,
+    results.map((r) => r.anchor),
+    Object.fromEntries(results.map((r) => [r.anchor.id, r.rttMs])),
+  );
+  const estimate = known ? { ...worked, center: { lat: known.lat, lon: known.lon }, radiusKm: MATCH_KM } : worked;
   finished = { results, estimate };
   globe.setEstimate(results, estimate, true);
   globe.flyTo(estimate.center, estimate.radiusKm < 300 ? 4 : estimate.radiusKm < 800 ? 2.6 : 1.5);
   status.textContent = "";
   const { center, radiusKm, overheadMs } = estimate;
-  const { city: near, km: nearKm } = bigCityNear(center, Math.min(radiusKm, NAME_WITHIN_KM));
+  const { city: near, km: nearKm } = known ? { city: known, km: 0 } : bigCityNear(center, Math.min(radiusKm, NAME_WITHIN_KM));
   setBig(place, near.name);
   region.textContent = [near.region, near.country].filter(Boolean).join(", ");
-  guessed = { km: radiusKm + nearKm, servers: estimate.calibrated.length, delayMs: overheadMs };
+  guessed = { km: radiusKm + nearKm, servers: estimate.calibrated.length, delayMs: overheadMs, matched: known !== undefined };
   missed = null;
   writeDistances();
   setHeat(0.35 + 0.55 * warmth(radiusKm));
