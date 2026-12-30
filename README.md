@@ -13,6 +13,8 @@ Light in fiber covers about 200 km per ms, so every 1 ms of round trip puts you 
 5. Guesses the place with the smallest average miss. The circle around it should hold you about two times out of three.
 6. If the times clearly match earlier games from a city on the same internet provider, picks that city.
 
+The full method, with the formulas, is in [How Warmer works](docs/how-it-works.md).
+
 ## How it learns
 
 When you confirm your city, it saves the city, your internet provider, the week, the time to each server, how far off the guess was and whether your device gave the location. "Use my location" only picks the nearest city, in your browser. It doesn't save your IP address, exact location or anything that identifies you. VPN games and claims that break the speed of light aren't saved.
