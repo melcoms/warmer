@@ -29,6 +29,36 @@ export interface Card {
 const display = (weight: number, size: number) => `${weight} ${size}px Unbounded, system-ui, sans-serif`;
 const plain = (size: number) => `400 ${size}px system-ui, sans-serif`;
 
+/** The name with its drawn W, as in the page's heading. `em` is the text size. */
+function drawName(ctx: CanvasRenderingContext2D, x: number, baseline: number, em: number): void {
+  const scale = (1.18 * em) / 96;
+  ctx.save();
+  ctx.translate(x, baseline - 0.885 * em + 0.02 * em);
+  ctx.scale(scale, scale);
+  const line = ctx.createLinearGradient(8, 0, 78, 0);
+  line.addColorStop(0, "#6fb4ff");
+  line.addColorStop(0.5, "#f3d19a");
+  line.addColorStop(1, "#ff8a4c");
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 17;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.stroke(new Path2D("M10 20 L28 62 L44 28 L60 62 L77 20"));
+  const glow = ctx.createRadialGradient(78, 17, 0, 78, 17, 24);
+  glow.addColorStop(0, "rgba(255, 178, 127, 1)");
+  glow.addColorStop(0.35, "rgba(255, 138, 76, 0.75)");
+  glow.addColorStop(1, "rgba(255, 138, 76, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(54, -7, 48, 48);
+  ctx.fillStyle = "#fff3e6";
+  ctx.beginPath();
+  ctx.arc(78, 17, 9, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.restore();
+  ctx.font = display(800, em);
+  ctx.fillStyle = "#e2e6ee";
+  ctx.fillText("armer", x + 1.13 * em, baseline);
+}
+
 /** The largest size, up to `max`, at which the text fits the card. */
 function fit(ctx: CanvasRenderingContext2D, text: string, weight: number, max: number): number {
   ctx.font = display(weight, max);
@@ -101,17 +131,8 @@ export async function drawCard(canvas: HTMLCanvasElement, card: Card, land: Land
   }
   drawPlanet(ctx, land, color);
 
-  const across = (width: number) => {
-    const paint = ctx.createLinearGradient(LEFT, 0, LEFT + width, 0);
-    paint.addColorStop(0, `rgb(${heatColor(0)})`);
-    paint.addColorStop(0.55, `rgb(${heatColor(0.5)})`);
-    paint.addColorStop(1, `rgb(${heatColor(1)})`);
-    return paint;
-  };
   ctx.textBaseline = "alphabetic";
-  ctx.font = display(800, 50);
-  ctx.fillStyle = across(ctx.measureText("Warmer").width);
-  ctx.fillText("Warmer", LEFT, 132);
+  drawName(ctx, LEFT, 136, 58);
 
   ctx.fillStyle = "#e2e6ee";
   ctx.font = display(500, fit(ctx, card.lead, 500, 44));

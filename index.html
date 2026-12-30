@@ -15,21 +15,39 @@
     <meta property="og:url" content="https://warmer.melcomsmit.com/" />
     <meta property="og:title" content="Can we guess where you are?" />
     <meta property="og:description" content="No GPS. Just how long servers around the world take to answer you." />
-    <meta property="og:image" content="https://warmer.melcomsmit.com/banner.jpg" />
+    <meta property="og:image" content="https://warmer.melcomsmit.com/banner.jpg?v=2" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="A dark globe with undersea cables and a glowing orange marker, beside the words: Warmer. Can we guess where you are?" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#07090d" />
-    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" href="/icon.svg?v=2" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
   </head>
   <body data-view="start">
     <canvas id="globe" aria-label="Globe showing where you probably are"></canvas>
     <!-- data-on lists the views each part belongs to: start, measuring, answer, result, vpn, mystery, solved. -->
     <main id="panel">
-      <h1>Warmer</h1>
+      <h1 aria-label="Warmer"><span class="mark">W<svg viewBox="0 0 96 72" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="mark-line" x1="8" y1="0" x2="78" y2="0" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#6fb4ff" />
+            <stop offset="0.5" stop-color="#f3d19a" />
+            <stop offset="1" stop-color="#ff8a4c" />
+          </linearGradient>
+          <radialGradient id="mark-glow">
+            <stop stop-color="#ffb27f" />
+            <stop offset="0.35" stop-color="#ff8a4c" stop-opacity="0.75" />
+            <stop offset="1" stop-color="#ff8a4c" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <path pathLength="1" d="M10 20 L28 62 L44 28 L60 62 L77 20" stroke="url(#mark-line)" stroke-width="17" stroke-linecap="round" stroke-linejoin="round" />
+        <g>
+          <circle cx="78" cy="17" r="24" fill="url(#mark-glow)" />
+          <circle cx="78" cy="17" r="9" fill="#fff3e6" />
+        </g>
+      </svg></span>armer</h1>
       <div id="units" role="group" aria-label="Distances in" data-on="start answer result vpn solved">
         <button type="button" data-unit="mi" aria-pressed="true">mi</button>
         <button type="button" data-unit="km" aria-pressed="false">km</button>

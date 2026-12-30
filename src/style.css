@@ -68,8 +68,15 @@ p:empty { display: none; }
 h1 {
   margin: 0;
   font: 800 1rem/1.1 var(--display);
-  color: var(--accent);
+  white-space: nowrap;
 }
+/* The W is drawn: a signal that goes from cold to hot. The letter stays in the text for search and copying. */
+.mark { position: relative; display: inline-block; width: 1.13em; height: 0.89em; color: transparent; font-size: 1em; line-height: 0.89; }
+.mark svg { position: absolute; left: 0; bottom: 0; width: 1.18em; height: 0.885em; overflow: visible; }
+.mark path { stroke-dasharray: 1; animation: draw 0.9s ease-out; }
+.mark g { transform-origin: 78px 17px; animation: light 0.5s 0.65s ease-out backwards; }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+@keyframes light { from { opacity: 0; transform: scale(0.2); } }
 [data-view="start"] h1 { font-size: 2.4rem; }
 .intro { font-size: 1.05rem; }
 .big {
@@ -201,5 +208,5 @@ th { color: var(--muted); font-weight: 500; }
 
 @media (prefers-reduced-motion: reduce) {
   :root, #progress::before { transition: none; }
-  main > [data-on] { animation: none; }
+  main > [data-on], .mark path, .mark g { animation: none; }
 }
