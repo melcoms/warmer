@@ -2,7 +2,11 @@
   "name": "warmer",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "routes": [{ "pattern": "warmer.melcomsmit.com", "custom_domain": true }],
+  // The second address is the old one. A redirect rule in Cloudflare sends it to the first.
+  "routes": [
+    { "pattern": "warmer.melcom.dev", "custom_domain": true },
+    { "pattern": "warmer.melcomsmit.com", "custom_domain": true }
+  ],
   "workers_dev": false,
   "assets": {
     "directory": "./dist",

@@ -176,5 +176,5 @@ export async function drawCard(canvas: HTMLCanvasElement, card: Card, land: Land
   ctx.fillText(card.ask, LEFT, 1214);
   ctx.fillStyle = `rgb(${color})`;
   ctx.font = display(500, 32);
-  ctx.fillText("warmer.melcomsmit.com", LEFT, 1276);
+  ctx.fillText("warmer.melcom.dev", LEFT, 1276);
 }

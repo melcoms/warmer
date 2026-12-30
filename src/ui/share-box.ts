@@ -3,7 +3,7 @@ import type { LandMask } from "../land.ts";
 import { $ } from "./dom.ts";
 import { drawCard, type Card } from "./share-card.ts";
 
-export const LINK = "https://warmer.melcomsmit.com/";
+export const LINK = "https://warmer.melcom.dev/";
 
 /** Shows the card with ways to send it. The picture is made ready first, so the share sheet opens at once. */
 export async function openShare(card: Card, text: string, land: LandMask | null): Promise<void> {
