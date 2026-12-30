@@ -7,10 +7,10 @@ Light in fibre covers about 200 km per ms, so every 1 ms of round trip puts you 
 ## How it guesses
 
 1. Times about 80 of 439 servers, starting worldwide and narrowing in. Servers marked `trial` are timed and saved but kept out of the guess, until saved games show that they help.
-2. Rules out everywhere that would need faster-than-light replies.
-3. On mobile data or a jumpy connection, times them all again and keeps the fastest.
-4. Finds the spot that best explains the times, allowing for your connection's own delay and for routes that aren't straight.
-5. Corrects for routes that past games showed to be slower or faster than expected from there.
+2. On mobile data or a jumpy connection, times them all again and keeps the fastest.
+3. Rules out everywhere that would need faster-than-light replies.
+4. Gives every other place a probability: how well does it explain the times, allowing for your connection's own delay, for routes that aren't straight, and for what past games taught about routes from there?
+5. Guesses the place with the smallest average miss. The circle around it should hold you about two times out of three.
 6. If the times clearly match earlier games from a city on the same internet provider, picks that city.
 
 ## How it learns
@@ -66,4 +66,10 @@ npx wrangler d1 migrations apply warmer --remote
 
 Then use build command `npm run build` and deploy command `npx wrangler deploy`.
 
-The licences for Roughly Here and the Unbounded typeface are comments in `src/locate/estimate.ts`, `src/probe/worker.ts` and `src/ui/fonts.css`. They start with `/*!` so that the build keeps them.
+## Credits
+
+Warmer began as a game built on [Roughly Here](https://github.com/GBerghoff/roughly-here) by GBerghoff (MIT). The idea of finding people by reply times, much of the code that times the servers, most of the server list and the map data come from there. The part that works out the location is Warmer's own.
+
+The typeface is [Unbounded](https://github.com/googlefonts/unbounded) (SIL Open Font License). Undersea cables are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
+
+The full licences are in `licences`. The build adds them to the finished files.

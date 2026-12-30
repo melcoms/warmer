@@ -25,34 +25,27 @@ export interface Anchor extends LatLon {
   trial?: boolean;
 }
 
+/** A server's fastest reply. */
 export interface PingResult {
   anchor: Anchor;
   /** Fastest round trip seen, ms. */
   rttMs: number;
-  /** Hard physical limit: the visitor cannot be further than this. */
+  /** The player can't be further from the server than this. Nothing is faster than light. */
   maxKm: number;
-  /** Most likely distance, after allowing for indirect routes and connection delay. */
-  likelyKm: number;
-  /** One standard deviation around likelyKm. */
-  sigmaKm: number;
-  /** True when the server allows exact browser timing. */
+  /** The server allows exact timing in the browser. */
   tao?: boolean;
-  /** Extra timing noise (ms) when the browser rounds its clock. */
+  /** Extra uncertainty when the browser rounds its clock, ms. */
   coarseMs?: number;
 }
 
 export interface Estimate {
   center: LatLon;
-  /** Log-likelihood at the best point, used to scale confidence to 0..1. */
-  peakLogL: number;
-  /** Radius of the ~68% confidence area. */
+  /** The circle around the centre that should hold the player about two times out of three. */
   radiusKm: number;
-  nearestCity: City;
-  nearestCityKm: number;
-  feasibleAreaKm2: number;
-  /** Fixed delay of the visitor's own connection, ms. */
-  overheadMs?: number;
-  /** How much longer real routes are than a straight line. */
-  inflation?: number;
-  calibrated: PingResult[];
+  /** Delay the player's own connection seems to add to every reply, ms. */
+  delayMs: number;
+  /** The replies this is based on. */
+  replies: PingResult[];
+  /** How likely a spot is: 1 at the best fit, and -1 where the player can't be. */
+  heatAt(at: LatLon): number;
 }

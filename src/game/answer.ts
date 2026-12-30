@@ -87,11 +87,10 @@ export function createAnswer(onConfirm: (round: Round, confirmed: Confirmed) => 
   function describe() {
     if (!round) return;
     const { estimate, cityKm, matched } = round;
-    const { overheadMs } = estimate;
     $("margin").textContent =
-      `Give or take ${roughly(estimate.radiusKm + cityKm)}, from ${estimate.calibrated.length} servers.` +
+      `Give or take ${roughly(estimate.radiusKm + cityKm)}, from ${estimate.replies.length} servers.` +
       (matched ? " Your times match earlier games from there." : "") +
-      (overheadMs === undefined ? "" : ` Your connection adds about ${Math.round(overheadMs)} ms to every reply.`);
+      ` Your connection adds about ${Math.round(estimate.delayMs)} ms to every reply.`;
   }
   onUnitChange(describe);
 

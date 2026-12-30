@@ -1,5 +1,4 @@
 // Times one server several times and keeps its fastest reply.
-// Adapted from Roughly Here (MIT, licence in worker.ts).
 import type { Anchor } from "../types.ts";
 import { type TimedSample, TIMEOUT_MS } from "./timer.ts";
 

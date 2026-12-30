@@ -1,8 +1,6 @@
 // Times real requests from this browser to each server, narrowing in on the visitor as it goes.
-// Adapted from Roughly Here (MIT, licence in worker.ts).
 import { haversineKm } from "../geo.ts";
-import { estimate } from "../locate/estimate.ts";
-import { toPingResult } from "../locate/model.ts";
+import { estimate, toPingResult } from "../locate/estimate.ts";
 import type { Anchor, Estimate, PingResult } from "../types.ts";
 import { NEAR_ROUNDS, pickNear, pickRegional, pickSpread, SAME_PLACE_KM, SCOUTS, TRIALS } from "./plan.ts";
 import { FAR_MS, inferQuantum, middle, NEAR_MS, probe, type ProbeOutcome } from "./sample.ts";
@@ -52,8 +50,9 @@ export async function run(opts: RunOptions): Promise<{ results: PingResult[]; es
   let last: Estimate | null = null;
   let lastEstimateAt = 0;
   let stale = false;
+  const counted = () => all.filter((r) => !r.anchor.trial);
   const recompute = (): Estimate => {
-    last = estimate(all.filter((r) => !r.anchor.trial));
+    last = estimate(counted(), true);
     lastEstimateAt = performance.now();
     stale = false;
     return last;
@@ -116,8 +115,8 @@ export async function run(opts: RunOptions): Promise<{ results: PingResult[]; es
   const refine = async () => {
     const guess = current();
     if (!guess) return;
-    const byRtt = [...guess.calibrated].sort((a, b) => a.rttMs - b.rttMs);
-    const byDistance = [...guess.calibrated].sort(
+    const byRtt = [...guess.replies].sort((a, b) => a.rttMs - b.rttMs);
+    const byDistance = [...guess.replies].sort(
       (a, b) => haversineKm(a.anchor, guess.center) - haversineKm(b.anchor, guess.center),
     );
     const picks: PingResult[] = [];
@@ -205,5 +204,5 @@ export async function run(opts: RunOptions): Promise<{ results: PingResult[]; es
   } finally {
     workerTimer?.terminate();
   }
-  return { results: all, estimate: current() };
+  return { results: all, estimate: current() && estimate(counted()) };
 }

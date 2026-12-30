@@ -1,18 +1,16 @@
 // Land, drawn as dots that glow warmer the more likely the player is to be there.
-import { dot, EARTH_RADIUS_KM, toVec, type Vec } from "../../geo.ts";
+import { toLatLon, type Vec } from "../../geo.ts";
 import type { LandMask } from "../../land.ts";
-import type { Estimate } from "../../types.ts";
+import type { Estimate, LatLon } from "../../types.ts";
 import { COLOR, RAMP } from "../colors.ts";
 import { CALM } from "../motion.ts";
 import type { Pen } from "../pen.ts";
 import { landDots } from "../shapes.ts";
 
-/** Stands for a dot that light couldn't have reached in time. */
-const RULED_OUT = -1;
-
 export class Land {
   private dots: Vec[] = [];
-  /** Likelihood of each dot, 0 to 1, or RULED_OUT. `shown` drifts towards `target`. */
+  private places: LatLon[] = [];
+  /** Likelihood of each dot, 0 to 1, or -1 where the player can't be. `shown` drifts towards `target`. */
   private target = new Float32Array(0);
   private shown = new Float32Array(0);
   private started = false;
@@ -21,6 +19,7 @@ export class Land {
 
   setMask(mask: LandMask): void {
     this.dots = landDots(mask);
+    this.places = this.dots.map(toLatLon);
     this.target = new Float32Array(this.dots.length);
     this.shown = new Float32Array(this.dots.length);
   }
@@ -28,19 +27,7 @@ export class Land {
   setEstimate(estimate: Estimate | null): void {
     this.started = estimate !== null;
     if (!estimate) return;
-    const servers = estimate.calibrated.map((r) => ({ ...r, dir: toVec(r.anchor) }));
-    this.dots.forEach((at, i) => {
-      let sum = 0;
-      for (const s of servers) {
-        const km = EARTH_RADIUS_KM * Math.acos(Math.max(-1, Math.min(1, dot(at, s.dir))));
-        if (km > s.maxKm) {
-          this.target[i] = RULED_OUT;
-          return;
-        }
-        sum += ((km - s.likelyKm) / s.sigmaKm) ** 2;
-      }
-      this.target[i] = Math.min(1, Math.exp(-0.5 * sum - estimate.peakLogL));
-    });
+    this.places.forEach((at, i) => (this.target[i] = estimate.heatAt(at)));
   }
 
   reset(): void {

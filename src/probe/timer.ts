@@ -1,5 +1,4 @@
 // Times single requests, off the main thread where possible.
-// Adapted from Roughly Here (MIT, licence in worker.ts).
 import { bust } from "./bust.ts";
 
 export const TIMEOUT_MS = 6000;

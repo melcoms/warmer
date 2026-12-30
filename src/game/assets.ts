@@ -3,8 +3,7 @@ import { findCity } from "../data/cities.ts";
 import { createMask, type LandFile, type LandMask } from "../land.ts";
 import { createLearner } from "../learn/learner.ts";
 import type { LearnedRoute } from "../learn/routes.ts";
-import { setLearner } from "../locate/calibrate.ts";
-import { decodePeople, setLand, setPeople, warmPrior } from "../locate/prior.ts";
+import { setLand, setLearner, setLights } from "../locate/world.ts";
 import { $ } from "../ui/dom.ts";
 import { globe } from "../ui/scene.ts";
 
@@ -26,8 +25,8 @@ async function loadLand(): Promise<void> {
   setLand(createMask(file.coast));
 }
 
-async function loadPeople(): Promise<void> {
-  setPeople(decodePeople(await load("/data/people.json")));
+async function loadLights(): Promise<void> {
+  setLights(await load("/data/people.json"));
 }
 
 async function loadCables(): Promise<void> {
@@ -48,9 +47,8 @@ async function loadLearned(): Promise<void> {
 }
 
 /** Settles once everything has loaded or failed. It's all optional: without a file, the guess just gets a little worse. */
-export const ready: Promise<void> = Promise.allSettled([loadLand(), loadPeople(), loadCables(), loadLearned()]).then((loads) => {
+export const ready: Promise<void> = Promise.allSettled([loadLand(), loadLights(), loadCables(), loadLearned()]).then((loads) => {
   for (const l of loads) if (l.status === "rejected") console.warn("Carrying on without:", l.reason);
-  warmPrior();
 });
 
 export const loadMystery = (): Promise<string[]> => load("/data/mystery.json");
