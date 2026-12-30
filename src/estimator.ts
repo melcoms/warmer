@@ -1,5 +1,5 @@
 // Latency geolocation: works out where a visitor is from how long servers take to answer.
-// Adapted from Roughly Here (MIT, see public/notices.txt). Their undersea-cable routing is replaced
+// Adapted from Roughly Here (MIT, see notices.html). Their undersea-cable routing is replaced
 // by routes learned from past games.
 import { nearestCity } from "./cities.ts";
 import { decodeBase64, EARTH_RADIUS_KM, FIBRE_KM_PER_MS, haversineKm, MAX_FIBRE_KM_PER_MS, MAX_SURFACE_KM } from "./geo.ts";

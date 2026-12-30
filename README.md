@@ -43,4 +43,4 @@ npx wrangler d1 migrations apply warmer --remote
 
 Then use build command `npm run build` and deploy command `npx wrangler deploy`.
 
-Third-party notices are in `public/notices.txt`.
+Third-party notices are in `notices.html`.
