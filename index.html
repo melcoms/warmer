@@ -4,22 +4,53 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Warmer</title>
+    <meta name="description" content="Guesses where you are from how long servers take to answer." />
     <link rel="icon" href="data:," />
   </head>
   <body>
-    <h1>Warmer</h1>
-    <p>Times round trips to servers around the world. Light in fibre can only go so fast, so each time limits how far away you can be.</p>
-    <button id="run">Start pinging</button>
-    <button id="copy" disabled>Copy results</button>
-    <p id="status" role="status">Ready.</p>
-    <div class="table">
-      <table>
-        <thead>
-          <tr><th>City</th><th>Region</th><th>Min ms</th><th>Median ms</th><th>Max km</th><th>Samples</th></tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </div>
+    <main>
+      <h1>Warmer</h1>
+      <p>Servers around the world answer you at the speed of light. How long they take gives away where you are.</p>
+      <button id="run" class="primary">Find me</button>
+      <p id="status" role="status"></p>
+      <p id="answer"></p>
+      <p id="detail"></p>
+      <form id="confirm" hidden>
+        <label for="city">Where are you really?</label>
+        <div class="picker">
+          <input
+            id="city"
+            type="text"
+            role="combobox"
+            aria-controls="cities"
+            aria-expanded="false"
+            aria-autocomplete="list"
+            autocomplete="off"
+            placeholder="Nearest city, or click the globe"
+          />
+          <ul id="cities" role="listbox" aria-label="Cities" hidden></ul>
+        </div>
+        <button id="locate" type="button" hidden>Use my location</button>
+        <label class="check"><input id="vpn" type="checkbox" /> I'm on a VPN</label>
+        <button id="submit" class="primary">Make it warmer</button>
+        <p class="small">Saves your city, internet provider, the week, the server times and how far off the guess was. No IP address, and your exact location never leaves your device.</p>
+      </form>
+      <p id="verdict" role="status"></p>
+      <details id="servers" hidden>
+        <summary>Server times</summary>
+        <table>
+          <thead>
+            <tr><th>City</th><th>Provider</th><th>ms</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </details>
+      <footer class="small">
+        Cables: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
+        <a href="/notices.txt">Notices</a>
+      </footer>
+    </main>
+    <canvas id="globe" aria-label="Globe showing where you probably are"></canvas>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

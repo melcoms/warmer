@@ -1,10 +1,21 @@
 # Warmer
 
-Guesses roughly where you are by timing round trips from your browser to servers in known places. Light in fibre covers about 200 km per ms, so every 1 ms of round trip puts you at most 100 km away.
+Guesses roughly where you are from how long servers around the world take to answer your browser. Then you tell it where you really are, and the next guess gets warmer.
 
-It's a toy: expect a region, not an address. Everything runs in the browser.
+Light in fibre covers about 200 km per ms, so every 1 ms of round trip puts you at most about 100 km away.
 
-**So far:** the pinger and a table of results. Still to come: the location estimate, the globe, and a VPN hint.
+## How it guesses
+
+1. Times about 70 of 248 servers, starting worldwide and narrowing in.
+2. Rules out everywhere that would need faster-than-light replies.
+3. Finds the spot that best explains the times, allowing for your connection's own delay and for routes that aren't straight.
+4. Corrects for routes that past games showed to be slower or faster than expected from there.
+
+## How it learns
+
+When you confirm your city, it saves the city, your internet provider, the week, the time to each server, how far off the guess was and whether your device gave the location. "Use my location" only picks the nearest city, in your browser. It doesn't save your IP address, exact location or anything that identifies you. VPN games and claims that break the speed of light aren't saved.
+
+Once a day it works out how much further than expected each server seems from each city and provider. Single games are deleted after about four weeks; those learned routes stay.
 
 ## Run it
 
@@ -13,8 +24,23 @@ npm install
 npm run dev
 ```
 
-## Deploy
+That runs without the database, so nothing is saved or learned. To run it all locally:
 
-It's a static site on Cloudflare Workers. Build command `npm run build`, deploy command `npx wrangler deploy`.
+```sh
+npx wrangler d1 migrations apply warmer --local
+npm run build
+npx wrangler dev
+```
 
-Server locations in `src/servers.json` are approximate: each AWS region is placed at its nearest well-known city.
+## Deploy to Cloudflare
+
+Create the database once and paste the id it prints into `wrangler.jsonc`:
+
+```sh
+npx wrangler d1 create warmer
+npx wrangler d1 migrations apply warmer --remote
+```
+
+Then use build command `npm run build` and deploy command `npx wrangler deploy`.
+
+Third-party notices are in `public/notices.txt`.
