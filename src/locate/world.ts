@@ -4,7 +4,7 @@ import type { LandMask } from "../land.ts";
 import type { Anchor, LatLon } from "../types.ts";
 import { LAND_BONUS, LIGHT_BONUS } from "./settings.ts";
 
-/** Night lights, as an indexed image of the world. Row 0 is the north edge, and 255 is a city centre. */
+/** Night lights, as an indexed image of the world. Row 0 is the north edge, and 255 is a city center. */
 interface Lights {
   w: number;
   h: number;

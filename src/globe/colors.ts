@@ -1,4 +1,4 @@
-// The globe's colours. Cold, in between and hot are the same three as --accent in style.css.
+// The globe's colors. Cold, in between and hot are the same three as --accent in style.css.
 /** Land, from unlikely to most likely. */
 export const RAMP = ["#6b4a42", "#8a3d29", "#a63e22", "#d0592b", "#e98434", "#f4ab4a", "#fad188", "#fff3cf"];
 export const COLOR = {

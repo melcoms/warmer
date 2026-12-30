@@ -1,6 +1,6 @@
 // The daily mystery city: real reply times from a hidden city, and six guesses to find it.
 import { cityKey, findCity, nearestCity } from "../data/cities.ts";
-import { decodeBase64, haversineKm, MAX_FIBRE_KM_PER_MS } from "../geo.ts";
+import { decodeBase64, haversineKm, MAX_FIBER_KM_PER_MS } from "../geo.ts";
 import { heatColor } from "../globe/colors.ts";
 import type { City, LatLon } from "../types.ts";
 import { createCityPicker, leaveSearch } from "../ui/city-picker.ts";
@@ -118,7 +118,7 @@ function clueItem([server, , , ms]: Puzzle[1][number]): HTMLLIElement {
   return li;
 }
 
-/** A guess with its colour, its word, and whether it was warmer than the one before. */
+/** A guess with its color, its word, and whether it was warmer than the one before. */
 function guessItem(guess: City, km: number, before?: number): HTMLLIElement {
   const li = document.createElement("li");
   const spot = document.createElement("i");
@@ -133,7 +133,7 @@ function guessItem(guess: City, km: number, before?: number): HTMLLIElement {
 
 function draw(m: Mystery): void {
   const clues = m.shownClues;
-  globe.clues.set(clues.map(([name, lat, lon, ms]) => ({ at: { lat, lon }, name, km: (ms / 2) * MAX_FIBRE_KM_PER_MS })));
+  globe.clues.set(clues.map(([name, lat, lon, ms]) => ({ at: { lat, lon }, name, km: (ms / 2) * MAX_FIBER_KM_PER_MS })));
   globe.clues.setPins(m.guesses.map((g) => ({ at: g, heat: heatOf(m.off(g)) })));
   setHeat(m.last ? heatOf(m.off(m.last)) : 0);
   $("mystery-title").textContent = `Mystery city #${m.number}`;

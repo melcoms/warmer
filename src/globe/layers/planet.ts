@@ -6,7 +6,7 @@ import type { Pen } from "../pen.ts";
 const STARS = 170;
 
 export class Planet {
-  /** How warm the game is, 0 to 1. The glow drifts towards it. */
+  /** How warm the game is, 0 to 1. The glow drifts toward it. */
   heat = 0;
   private shown = 0;
   private stars = Array.from({ length: STARS }, () => ({
@@ -50,7 +50,7 @@ export class Planet {
     ctx.globalAlpha = 1;
   }
 
-  /** Goes over the land and cables: darker towards the rim, with a thin lit edge. */
+  /** Goes over the land and cables: darker toward the rim, with a thin lit edge. */
   drawShade(): void {
     const { ctx, camera } = this.pen;
     const { midX, midY, radius } = camera;

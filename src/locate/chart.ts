@@ -25,7 +25,7 @@ export interface Square extends LatLon {
   delayMs: number;
 }
 
-/** Squares of about equal size covering the globe, so fewer of them towards the poles. */
+/** Squares of about equal size covering the globe, so fewer of them toward the poles. */
 const WORLD: LatLon[] = [];
 for (let lat = -90 + START_DEG / 2; lat < 90; lat += START_DEG) {
   const around = Math.max(1, Math.round((360 / START_DEG) * Math.cos(lat * DEG)));

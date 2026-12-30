@@ -1,6 +1,6 @@
 // What one finished game teaches: how much further than expected each server seems.
 // Shared by the page and the Worker, so nothing in this folder uses browser or Worker features.
-import { FIBRE_KM_PER_MS, haversineKm, MAX_FIBRE_KM_PER_MS } from "../geo.ts";
+import { FIBER_KM_PER_MS, haversineKm, MAX_FIBER_KM_PER_MS } from "../geo.ts";
 import { weightedMedian } from "../stats.ts";
 import type { Anchor, LatLon } from "../types.ts";
 
@@ -23,7 +23,7 @@ export type LearnedRoute = [city: string, server: string, extraKm: number, games
 export const MAX_CITY_KM = 150;
 
 export const MIN_SERVERS = 8;
-export const MS_PER_KM = 2 / FIBRE_KM_PER_MS;
+export const MS_PER_KM = 2 / FIBER_KM_PER_MS;
 
 // These three match the estimator: its usual route stretch, and extra wandering on short routes.
 export const STRETCH = 1.45;
@@ -31,11 +31,11 @@ export const STRETCH = 1.45;
 export const NEAR_EXTRA = 0.2;
 export const NEAR_KM = 3000;
 
-/** True if some reply came back faster than light in fibre could manage from this city. */
+/** True if some reply came back faster than light in fiber could manage from this city. */
 export function isImpossible(from: LatLon, anchors: Anchor[], times: Times): boolean {
   return anchors.some((a) => {
     const km = haversineKm(from, a) - a.uncertaintyKm - MAX_CITY_KM;
-    return km > (times[a.id] / 2) * MAX_FIBRE_KM_PER_MS;
+    return km > (times[a.id] / 2) * MAX_FIBER_KM_PER_MS;
   });
 }
 

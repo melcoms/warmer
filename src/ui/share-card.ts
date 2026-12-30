@@ -17,7 +17,7 @@ export interface Card {
   lead: string;
   big: string;
   sub: string;
-  /** 0 is cold, 1 is hot. Sets the colour of the whole card. */
+  /** 0 is cold, 1 is hot. Sets the color of the whole card. */
   heat: number;
   /** One warmth per mystery guess. */
   guesses?: number[];
@@ -94,7 +94,7 @@ function drawPlanet(ctx: CanvasRenderingContext2D, land: LandMask | null, color:
     for (const v of landDots(land)) {
       const depth = dot(v, forward);
       if (depth <= 0.03) continue;
-      // Land catches the glow near the rim and fades to blue-grey towards the middle.
+      // Land catches the glow near the rim and fades to blue-gray toward the middle.
       ctx.fillStyle = depth < 0.55 ? `rgba(${color}, ${0.85 - depth})` : "rgba(110, 135, 170, 0.42)";
       ctx.beginPath();
       ctx.arc(x + dot(v, right) * radius, y - dot(v, up) * radius, 1.2 + 1.7 * depth, 0, 2 * Math.PI);

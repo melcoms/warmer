@@ -3,10 +3,10 @@ import type { LatLon } from "./types.ts";
 export const EARTH_RADIUS_KM = 6371;
 /** Furthest two points on Earth can be apart. */
 export const MAX_SURFACE_KM = Math.PI * EARTH_RADIUS_KM;
-/** Typical speed of light in fibre, km per ms. */
-export const FIBRE_KM_PER_MS = 200;
-/** Upper limit for fibre with a small safety margin, used to rule places out. */
-export const MAX_FIBRE_KM_PER_MS = 205.2;
+/** Typical speed of light in fiber, km per ms. */
+export const FIBER_KM_PER_MS = 200;
+/** Upper limit for fiber with a small safety margin, used to rule places out. */
+export const MAX_FIBER_KM_PER_MS = 205.2;
 export const DEG = Math.PI / 180;
 
 export type Vec = [x: number, y: number, z: number];

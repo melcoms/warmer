@@ -3,14 +3,14 @@
 // A reply takes: the player's own delay + stretch x travel time. Neither the delay nor the stretch is
 // known, so each place gets to use the values that suit it best. Early replies count heavily against
 // a place, because routes can be slow in many ways but fast in only one.
-import { DEG, dot, EARTH_RADIUS_KM, FIBRE_KM_PER_MS, haversineKm, toVec, type Vec } from "../geo.ts";
+import { DEG, dot, EARTH_RADIUS_KM, FIBER_KM_PER_MS, haversineKm, toVec, type Vec } from "../geo.ts";
 import type { LatLon, PingResult } from "../types.ts";
 import * as set from "./settings.ts";
 import { learnerFor, type Learner } from "./world.ts";
 
-/** There and back in fibre, ms per km. */
-const MS_PER_KM = 2 / FIBRE_KM_PER_MS;
-/** Steps taken towards the best delay. It settles quickly. */
+/** There and back in fiber, ms per km. */
+const MS_PER_KM = 2 / FIBER_KM_PER_MS;
+/** Steps taken toward the best delay. It settles quickly. */
 const DELAY_STEPS = 3;
 /** Bins for finding a starting delay, 2 ms wide. */
 const BINS = 64;

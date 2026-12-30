@@ -3,7 +3,7 @@
 // Every place on Earth gets a probability from how well it explains the replies, what past games
 // taught about routes from there, and whether people live there. The guess is the place with the
 // smallest average miss, and the circle around it holds about two thirds of the probability.
-import { dot, EARTH_RADIUS_KM, haversineKm, MAX_FIBRE_KM_PER_MS, MAX_SURFACE_KM, toLatLon, toVec, type Vec } from "../geo.ts";
+import { dot, EARTH_RADIUS_KM, haversineKm, MAX_FIBER_KM_PER_MS, MAX_SURFACE_KM, toLatLon, toVec, type Vec } from "../geo.ts";
 import type { Anchor, Estimate, LatLon, PingResult } from "../types.ts";
 import { chart, type Square } from "./chart.ts";
 
@@ -11,33 +11,33 @@ import { chart, type Square } from "./chart.ts";
 const ROUNDS = 6;
 const QUICK_ROUNDS = 2;
 const IN_CIRCLE = 0.68;
-const CENTRE_STEPS = 12;
-/** Closer than this, places all count the same towards the middle, km. */
-const CENTRE_BLUR_KM = 15;
+const CENTER_STEPS = 12;
+/** Closer than this, places all count the same toward the middle, km. */
+const CENTER_BLUR_KM = 15;
 
 /** A server's fastest reply, with how far away the player can be at most. */
 export function toPingResult(anchor: Anchor, rttMs: number, tao?: boolean, coarseMs?: number): PingResult {
-  const maxKm = Math.min(MAX_SURFACE_KM, (rttMs / 2) * MAX_FIBRE_KM_PER_MS + anchor.uncertaintyKm);
+  const maxKm = Math.min(MAX_SURFACE_KM, (rttMs / 2) * MAX_FIBER_KM_PER_MS + anchor.uncertaintyKm);
   return { anchor, rttMs, maxKm, tao, coarseMs };
 }
 
 /** The place with the smallest average miss: average again and again, with far places pulling less each time. */
-function centreOf(places: { v: Vec; share: number }[]): LatLon {
-  let centre = places.reduce((a, b) => (b.share > a.share ? b : a)).v;
-  for (let step = 0; step < CENTRE_STEPS; step++) {
+function centerOf(places: { v: Vec; share: number }[]): LatLon {
+  let center = places.reduce((a, b) => (b.share > a.share ? b : a)).v;
+  for (let step = 0; step < CENTER_STEPS; step++) {
     const sum: Vec = [0, 0, 0];
     for (const { v, share } of places) {
-      const km = EARTH_RADIUS_KM * Math.acos(Math.max(-1, Math.min(1, dot(centre, v))));
-      const pull = share / Math.max(CENTRE_BLUR_KM, km);
+      const km = EARTH_RADIUS_KM * Math.acos(Math.max(-1, Math.min(1, dot(center, v))));
+      const pull = share / Math.max(CENTER_BLUR_KM, km);
       for (let axis = 0; axis < 3; axis++) sum[axis] += pull * v[axis];
     }
     const length = Math.hypot(...sum) || 1;
-    centre = [sum[0] / length, sum[1] / length, sum[2] / length];
+    center = [sum[0] / length, sum[1] / length, sum[2] / length];
   }
-  return toLatLon(centre);
+  return toLatLon(center);
 }
 
-/** How likely each spot is, for colouring the globe: 1 at the best fit, and -1 where the player can't be. */
+/** How likely each spot is, for coloring the globe: 1 at the best fit, and -1 where the player can't be. */
 function heatOf(squares: Square[]): Float32Array {
   const heat = new Float32Array(180 * 360).fill(-1);
   const best = squares.reduce((most, s) => Math.max(most, s.score), -Infinity);
@@ -75,7 +75,7 @@ export function estimate(all: PingResult[], quick = false): Estimate {
   const { replies, squares } = withoutImpostors(all, quick ? QUICK_ROUNDS : ROUNDS);
   const top = squares.reduce((a, b) => (b.chance > a.chance ? b : a));
   const places = squares.map((s) => ({ s, v: toVec(s), share: Math.exp(s.chance - top.chance) })).filter((p) => p.share > 1e-6);
-  const center = centreOf(places);
+  const center = centerOf(places);
 
   const total = places.reduce((sum, p) => sum + p.share, 0);
   let inside = 0;

@@ -2,7 +2,7 @@
 
 Guesses roughly where you are from how long servers around the world take to answer your browser. Then you tell it where you really are, and the next guess gets warmer.
 
-Light in fibre covers about 200 km per ms, so every 1 ms of round trip puts you at most about 100 km away.
+Light in fiber covers about 200 km per ms, so every 1 ms of round trip puts you at most about 100 km away.
 
 ## How it guesses
 
@@ -70,4 +70,4 @@ Then use build command `npm run build` and deploy command `npx wrangler deploy`.
 
 Thanks to [Roughly Here](https://github.com/GBerghoff/roughly-here) by GBerghoff. Warmer started from it: the idea of finding people by reply times, the first 248 servers and the map data come from there.
 
-The typeface is [Unbounded](https://github.com/googlefonts/unbounded), under the SIL Open Font License in `licences/unbounded.txt`. The build adds it to the finished stylesheet. Undersea cables are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
+The typeface is [Unbounded](https://github.com/googlefonts/unbounded), under the SIL Open Font License in `licenses/unbounded.txt`. The build adds it to the finished stylesheet. Undersea cables are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).

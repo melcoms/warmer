@@ -1,4 +1,4 @@
-// One route, drawn from end to end in its own colour.
+// One route, drawn from end to end in its own color.
 import { toVec, type Vec } from "../../geo.ts";
 import type { LatLon } from "../../types.ts";
 import { COLOR } from "../colors.ts";

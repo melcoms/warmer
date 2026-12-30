@@ -10,7 +10,7 @@ import { landDots } from "../shapes.ts";
 export class Land {
   private dots: Vec[] = [];
   private places: LatLon[] = [];
-  /** Likelihood of each dot, 0 to 1, or -1 where the player can't be. `shown` drifts towards `target`. */
+  /** Likelihood of each dot, 0 to 1, or -1 where the player can't be. `shown` drifts toward `target`. */
   private target = new Float32Array(0);
   private shown = new Float32Array(0);
   private started = false;
@@ -45,7 +45,7 @@ export class Land {
   draw(): void {
     const { ctx, camera } = this.pen;
     const size = Math.max(1.5, Math.min(5, camera.radius / 185));
-    // Drawn one colour at a time, because switching colours is slow.
+    // Drawn one color at a time, because switching colors is slow.
     const groups = new Map<string, number[]>();
     for (let i = 0; i < this.dots.length; i++) {
       this.shown[i] += (this.target[i] - this.shown[i]) * (CALM.matches ? 1 : 0.08);

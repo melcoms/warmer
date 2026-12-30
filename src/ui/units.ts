@@ -5,7 +5,7 @@ type Unit = "mi" | "km";
 const UNIT_KEY = "unit";
 const KM_PER_MILE = 1.609344;
 
-/** Miles unless the player picked kilometres here before. */
+/** Miles unless the player picked kilometers here before. */
 let unit: Unit = "mi";
 try {
   if (localStorage.getItem(UNIT_KEY) === "km") unit = "km";

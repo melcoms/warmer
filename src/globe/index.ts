@@ -73,7 +73,7 @@ export class Globe {
     this.land.setMask(mask);
   }
 
-  /** How warm the game is, 0 to 1. Colours the glow. */
+  /** How warm the game is, 0 to 1. Colors the glow. */
   setHeat(heat: number): void {
     this.planet.heat = heat;
   }

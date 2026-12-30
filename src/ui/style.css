@@ -8,7 +8,7 @@
 }
 :root {
   color-scheme: dark;
-  /* Cold blue, then pale amber, then orange. The globe uses the same three colours. */
+  /* Cold blue, then pale amber, then orange. The globe uses the same three colors. */
   --accent: color-mix(
     in oklab,
     #ff8a4c clamp(0%, (var(--heat) - 0.5) * 200%, 100%),

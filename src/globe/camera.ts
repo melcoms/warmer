@@ -98,7 +98,7 @@ export class Camera {
     ]);
   }
 
-  /** The panel covers this much of the screen, px. The globe centres itself in the rest. */
+  /** The panel covers this much of the screen, px. The globe centers itself in the rest. */
   cover(left: number, bottom: number): void {
     this.covered = { left, bottom };
   }

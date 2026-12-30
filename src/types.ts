@@ -40,7 +40,7 @@ export interface PingResult {
 
 export interface Estimate {
   center: LatLon;
-  /** The circle around the centre that should hold the player about two times out of three. */
+  /** The circle around the center that should hold the player about two times out of three. */
   radiusKm: number;
   /** Delay the player's own connection seems to add to every reply, ms. */
   delayMs: number;

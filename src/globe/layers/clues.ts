@@ -37,7 +37,7 @@ export class Clues {
     }));
   }
 
-  /** Guesses, coloured by how warm they were. */
+  /** Guesses, colored by how warm they were. */
   setPins(pins: { at: LatLon; heat: number }[]): void {
     this.pins = pins.map(({ at, heat }) => ({ at: toVec(at), color: `rgb(${heatColor(heat)})` }));
   }

@@ -1,4 +1,4 @@
-// Recognises a city from earlier games on the same internet provider.
+// Recognizes a city from earlier games on the same internet provider.
 import { findCity } from "../data/cities.ts";
 import { haversineKm } from "../geo.ts";
 import { weightedMedian } from "../stats.ts";

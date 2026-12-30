@@ -2,7 +2,7 @@ import { CITIES, cityKey } from "../data/cities.ts";
 import { haversineKm } from "../geo.ts";
 import type { LatLon } from "../types.ts";
 import { PHONE } from "./dom.ts";
-import { centreGlobe } from "./scene.ts";
+import { centerGlobe } from "./scene.ts";
 
 const SHOWN = 8;
 
@@ -95,7 +95,7 @@ export function createCityPicker(picker: Element, { near = () => null, onEdit }:
   });
   input.addEventListener("blur", () => {
     document.body.classList.remove("searching");
-    centreGlobe();
+    centerGlobe();
     close();
   });
   picker.querySelector(".cancel")!.addEventListener("click", () => input.blur());

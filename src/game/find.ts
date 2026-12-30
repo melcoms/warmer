@@ -18,7 +18,7 @@ const STAGES: Record<Stage, string> = {
   steady: "Your connection is jumpy, so timing them again",
   refine: "Double-checking the closest servers",
 };
-/** The globe turns towards the guess once this many servers have answered. */
+/** The globe turns toward the guess once this many servers have answered. */
 const FOLLOW_AFTER = 6;
 const FOLLOW_KM = 1200;
 /** Furthest we'll reach from the guess for a city people have heard of. */

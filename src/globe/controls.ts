@@ -7,7 +7,7 @@ const CLICK_PX = 5;
 
 export function addControls(canvas: HTMLCanvasElement, camera: Camera, onPick: (at: LatLon) => void): void {
   const pointers = new Map<number, { x: number; y: number }>();
-  let travelled = 0;
+  let traveled = 0;
   const gap = () => {
     const [a, b] = [...pointers.values()];
     return Math.hypot(a.x - b.x, a.y - b.y);
@@ -16,7 +16,7 @@ export function addControls(canvas: HTMLCanvasElement, camera: Camera, onPick: (
   canvas.addEventListener("pointerdown", (e) => {
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
-    travelled = pointers.size > 1 ? Infinity : 0;
+    traveled = pointers.size > 1 ? Infinity : 0;
     camera.grab();
   });
   canvas.addEventListener("pointermove", (e) => {
@@ -29,12 +29,12 @@ export function addControls(canvas: HTMLCanvasElement, camera: Camera, onPick: (
       return;
     }
     const [dx, dy] = [e.offsetX - last.x, e.offsetY - last.y];
-    travelled += Math.hypot(dx, dy);
+    traveled += Math.hypot(dx, dy);
     camera.drag(dx, dy);
   });
   canvas.addEventListener("pointerup", (e) => {
     pointers.delete(e.pointerId);
-    if (travelled > CLICK_PX) return;
+    if (traveled > CLICK_PX) return;
     const at = camera.placeAt(e.offsetX, e.offsetY);
     if (at) onPick(at);
   });
