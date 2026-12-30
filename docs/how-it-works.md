@@ -1,6 +1,6 @@
 # How Warmer works
 
-Warmer works out roughly where you are from how long servers take to answer your browser. It doesn't use GPS or look up your IP address. This page explains the method, what it learns, and where it falls short.
+Warmer works out roughly where you are from how long servers take to answer your browser. It doesn't use GPS or look up your IP address. This page explains the method, what it learns, and where it falls short. Every formula is in [The math in full](the-math.md).
 
 - [The idea](#the-idea)
 - [A game, step by step](#a-game-step-by-step)
@@ -122,7 +122,7 @@ People live on land, and mostly where it's lit at night. A place gets a bonus fo
 
 1. Cover the globe in squares of 3° and score each one quickly.
 2. Score the best 260 in full.
-3. Split the 90 most promising into four, and repeat. After six rounds the squares are a few kilometers across.
+3. Split the 90 most promising into four, and repeat six times. Where the answer is clear, squares get down to about 5 km across.
 
 While servers are still answering, only two rounds are done.
 

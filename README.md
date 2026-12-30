@@ -13,7 +13,7 @@ Light in fiber covers about 200 km per ms, so every 1 ms of round trip puts you 
 5. Guesses the place with the smallest average miss. The circle around it should hold you about two times out of three.
 6. If the times clearly match earlier games from a city on the same internet provider, picks that city.
 
-The full method, with the formulas, is in [How Warmer works](docs/how-it-works.md).
+The method is explained in [How Warmer works](docs/how-it-works.md), and every formula is in [The math in full](docs/the-math.md).
 
 ## How it learns
 
