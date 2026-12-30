@@ -5,12 +5,12 @@ import type { LandMask } from "./land.ts";
 import type { Estimate, LatLon, PingResult } from "./types.ts";
 
 const DOTS = 50_000; // over the whole globe, about 100 km apart; only the ones on land are kept
-const RAMP = ["#3a2622", "#6e2a1c", "#a63e22", "#d0592b", "#e98434", "#f4ab4a", "#fad188", "#fff3cf"];
+const RAMP = ["#6b4a42", "#8a3d29", "#a63e22", "#d0592b", "#e98434", "#f4ab4a", "#fad188", "#fff3cf"];
 const COLOR = {
   seaLit: "#182130",
   sea: "#0a0e15",
-  land: "#47586f",
-  ruledOut: "#232932",
+  land: "#5d728f",
+  ruledOut: "#3d4c62",
   cable: "rgba(96, 140, 190, 0.28)",
   pulse: "#a9cdf5",
   server: "#cfd6de",
@@ -295,7 +295,7 @@ export function createGlobe(canvas: HTMLCanvasElement, onPick: (at: LatLon) => v
   };
 
   const drawDots = () => {
-    const size = Math.max(1.3, Math.min(5, radius / 230));
+    const size = Math.max(1.5, Math.min(5, radius / 185));
     const started = estimate !== null;
     const groups = new Map<string, number[]>();
     for (let i = 0; i < dots.length; i++) {

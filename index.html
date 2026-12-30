@@ -3,10 +3,27 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Warmer</title>
-    <meta name="description" content="Guesses where you are from how long servers take to answer." />
+    <title>Warmer: can we guess where you are?</title>
+    <meta
+      name="description"
+      content="A game that guesses your location without GPS, just from how long servers around the world take to answer you. Tell it how close it got, and it gets warmer."
+    />
+    <link rel="canonical" href="https://warmer.melcomsmit.com/" />
+    <!-- The banner shown when someone shares a link. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Warmer" />
+    <meta property="og:url" content="https://warmer.melcomsmit.com/" />
+    <meta property="og:title" content="Can we guess where you are?" />
+    <meta property="og:description" content="No GPS. Just how long servers around the world take to answer you." />
+    <meta property="og:image" content="https://warmer.melcomsmit.com/banner.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A dark globe with undersea cables and a glowing orange marker, beside the words: Warmer. Can we guess where you are?" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#07090d" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body data-view="start">
     <canvas id="globe" aria-label="Globe showing where you probably are"></canvas>
@@ -57,6 +74,13 @@
 
       <button id="run" class="primary" data-on="start answer result">Find me</button>
       <p class="small" data-on="start">Each server we time sees your IP address, as any website you visit does.</p>
+
+      <details id="how" data-on="start">
+        <summary>How does it work?</summary>
+        <p>Light in fibre covers about 200 km every millisecond. If a server answers in 10 milliseconds there and back, you can't be more than about 1,000 km from it.</p>
+        <p>Warmer times about 70 servers around the world, rules out everywhere that's too far, and finds the spot that best explains the rest. It doesn't use GPS or look up your IP address.</p>
+        <p>Then you tell it where you really are. Each game teaches it how the internet's routes bend, so guesses near you get warmer.</p>
+      </details>
 
       <details id="servers" data-on="answer result" hidden>
         <summary>Server times</summary>
