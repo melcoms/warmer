@@ -8,10 +8,9 @@ const angle = (degrees: number, positive: string, negative: string) => `${Math.a
 /** For example "36.15° N, 95.99° W". */
 const coordinates = ({ lat, lon }: LatLon): string => `${angle(lat, "N", "S")}, ${angle(lon, "E", "W")}`;
 
-/** The most that the closest server allows, and which one that is. */
-function closestCall({ replies }: Estimate): string {
-  const { anchor, rttMs, maxKm } = replies.reduce((a, b) => (b.maxKm < a.maxKm ? b : a));
-  return `${anchor.city} in ${Math.round(rttMs)} ms, so within ${roughly(maxKm)}`;
+function fastestReply({ replies }: Estimate): string {
+  const { anchor, rttMs } = replies.reduce((a, b) => (b.rttMs < a.rttMs ? b : a));
+  return `${anchor.city}, ${Math.round(rttMs)} ms`;
 }
 
 /** Rounded down, so that it never says 100% while there's still somewhere left. */
@@ -22,7 +21,7 @@ export function writeFacts(estimate: Estimate, near?: string): void {
   const facts: [name: string, value: string][] = [
     ["Coordinates", coordinates(estimate.center)],
     ["Local delay", `${Math.round(estimate.delayMs)} ms`],
-    ["Closest call", closestCall(estimate)],
+    ["Fastest reply", fastestReply(estimate)],
     ["Ruled out", `${share(estimate.ruledOut)} of the world`],
   ];
   if (near) facts.unshift(["Best guess", `Near ${near}, give or take ${roughly(estimate.radiusKm)}`]);
