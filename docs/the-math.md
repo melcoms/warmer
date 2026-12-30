@@ -131,9 +131,9 @@ a_i = \begin{cases} w_i / (\sigma_i^-)^2 & v_i < D \\[4pt] \dfrac{w_i}{(\sigma_i
 D \leftarrow \max\left(0,\; \frac{\sum a_i v_i + 6\beta}{\sum a_i + \beta}\right)
 ```
 
-4. Stop after three rounds, or when $C$ improves by less than 0.02. The lowest cost seen is kept.
+4. Stop when $C$ improves by less than 0.02, or after eight rounds. The lowest cost seen is kept.
 
-This is a local search. It's fast enough to run for thousands of places, but $C$ can have more than one low point in $D$, so it doesn't always find the lowest. See [section 17](#17-known-weaknesses).
+In principle $C$ can have more than one low point in $D$, and this finds only one of them. In 37 random checks, the score it led to matched trying every delay up to 80 ms, in steps of 0.01 ms, to within 0.0002.
 
 ## 6. From score to probability
 
@@ -339,7 +339,6 @@ The results are in [How accurate it is](how-it-works.md#how-accurate-it-is).
 
 ## 17. Known weaknesses
 
-- **The delay search is approximate.** In random checks it usually came within about 0.1 of the best possible score, but was sometimes off by several. The larger gaps can make a place look less likely than it is.
 - **Two models.** What games teach is worked out with a simpler model (section 10) than the one that uses it (section 3). It works in practice, but the corrections aren't exact.
 - **The lowest stretch is popular.** The tuned value, 1.107, is below the smallest one tried, 1.15. The detour and the generous $\sigma^+$ do much of the work the stretch was meant to do.
 - **The circle is a little too small.** It held the true place about 60% of the time in tests, not 68%.

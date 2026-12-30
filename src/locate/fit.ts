@@ -10,8 +10,8 @@ import { learnerFor, type Learner } from "./world.ts";
 
 /** There and back in fiber, ms per km. */
 const MS_PER_KM = 2 / FIBER_KM_PER_MS;
-/** Steps taken toward the best delay. It settles quickly. */
-const DELAY_STEPS = 3;
+/** Most steps taken toward the best delay. Fewer than this and it can stop short of it. */
+const DELAY_STEPS = 8;
 /** Bins for finding a starting delay, 2 ms wide. */
 const BINS = 64;
 const BIN_MS = 2;

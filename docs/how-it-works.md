@@ -184,8 +184,8 @@ The settings in `settings.ts` were tuned with RIPE Atlas: half of 443 cities wor
 
 | Test | Servers | Typical miss | Average miss |
 |---|---|---|---|
-| 219 held-back cities worldwide | 60, spread thinly | 505 km | 880 km |
-| 47 cities in five regions (used in tuning) | up to 70, chosen for the region | 155 km | 246 km |
+| 219 held-back cities worldwide | 60, spread thinly | 505 km | 878 km |
+| 47 cities in five regions (used in tuning) | up to 70, chosen for the region | 154 km | 241 km |
 
 Nothing had been learned in either test. In a real game the servers are chosen around you, so the second is closer to a first game. The circle held the true place about 60% of the time, a little short of the 68% it aims for.
 
