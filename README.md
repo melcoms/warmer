@@ -68,8 +68,6 @@ Then use build command `npm run build` and deploy command `npx wrangler deploy`.
 
 ## Credits
 
-Warmer began as a game built on [Roughly Here](https://github.com/GBerghoff/roughly-here) by GBerghoff (MIT). The idea of finding people by reply times, much of the code that times the servers, most of the server list and the map data come from there. The part that works out the location is Warmer's own.
+Thanks to [Roughly Here](https://github.com/GBerghoff/roughly-here) by GBerghoff. Warmer started from it: the idea of finding people by reply times, the first 248 servers and the map data come from there.
 
-The typeface is [Unbounded](https://github.com/googlefonts/unbounded) (SIL Open Font License). Undersea cables are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
-
-The full licences are in `licences`. The build adds them to the finished files.
+The typeface is [Unbounded](https://github.com/googlefonts/unbounded), under the SIL Open Font License in `licences/unbounded.txt`. The build adds it to the finished stylesheet. Undersea cables are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).

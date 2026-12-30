@@ -1,25 +1,29 @@
-// Times real requests from this browser to each server, narrowing in on the visitor as it goes.
+// Measures how long servers take to answer this browser, closing in on the player as it goes.
 import { haversineKm } from "../geo.ts";
 import { estimate, toPingResult } from "../locate/estimate.ts";
 import type { Anchor, Estimate, PingResult } from "../types.ts";
-import { NEAR_ROUNDS, pickNear, pickRegional, pickSpread, SAME_PLACE_KM, SCOUTS, TRIALS } from "./plan.ts";
-import { FAR_MS, inferQuantum, middle, NEAR_MS, probe, type ProbeOutcome } from "./sample.ts";
-import { createWorkerTimer, timeOnce, TIMEOUT_MS } from "./timer.ts";
+import { Chooser, SAME_PLACE_KM, STEPS } from "./choose.ts";
+import { Stopwatch } from "./stopwatch.ts";
+import type { Timings } from "./timing.ts";
 
-const CONCURRENCY = 6;
-
-/** Second round: the nearest servers set the answer, so they are timed again, one at a time. */
-const REFINE_SERVERS = 8;
-
-const REFINE_SAMPLES = 4;
-
-/** On a jumpy connection every server that counts is timed again this many times, well after the first go. */
-const STEADY_SAMPLES = 4;
-
-/** A connection is jumpy if a typical reply takes this much longer than the same server's fastest, ms. */
+/** Servers timed at the same time. More would get in each other's way. */
+const AT_ONCE = 6;
+/** Every server gets this many timed requests. One that isn't far gets more, and a near one more still. */
+const FIRST_LOOK = 2;
+const NOT_FAR = { ms: 180, more: 2 };
+const NEAR = { ms: 80, more: 3 };
+/** On a slow connection, near and far are judged from the fastest server so far, ms. */
+const NOT_FAR_FROM_BEST_MS = 150;
+const NEAR_FROM_BEST_MS = 50;
+/** The servers that matter most are timed again at the end, one at a time. */
+const FINAL = { servers: 8, count: 4 };
+/** On a jumpy connection every server that counts is timed again, well after the first go. */
+const AGAIN = 4;
+/** A connection is jumpy if the middle reply typically takes this much longer than the fastest, ms. */
 const JUMPY_MS = 6;
+/** Guesses on the way are made at most this often, ms. */
+const GUESS_EVERY_MS = 120;
 
-const ESTIMATE_GAP_MS = 120;
 export type Stage = "scouts" | "nearby" | "refine" | "steady";
 
 export interface RunOptions {
@@ -29,180 +33,138 @@ export interface RunOptions {
   onReply(result: PingResult, all: PingResult[], interim: Estimate): void;
 }
 
+const middle = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1] ?? 0;
+
 /** Phones on mobile data say so in some browsers. */
 const onMobileData = () => (navigator as Navigator & { connection?: { type?: string } }).connection?.type === "cellular";
 
-/** One full measurement. Resolves with every reply and the final estimate (null if nobody answered). */
-export async function run(opts: RunOptions): Promise<{ results: PingResult[]; estimate: Estimate | null }> {
-  const { signal } = new AbortController();
-  const never = () => false;
-  let remaining = opts.anchors.filter((a) => !a.trial);
-  const succeeded: Anchor[] = [];
-  const all: PingResult[] = [];
-  const spreads: number[] = [];
-
-  let minRtt = Infinity;
-  const getThresholds = () =>
-    Number.isFinite(minRtt)
-      ? { nearMs: Math.max(NEAR_MS, minRtt + 50), farMs: Math.max(FAR_MS, minRtt + 150) }
-      : { nearMs: NEAR_MS, farMs: FAR_MS };
-
-  let last: Estimate | null = null;
-  let lastEstimateAt = 0;
-  let stale = false;
-  const counted = () => all.filter((r) => !r.anchor.trial);
-  const recompute = (): Estimate => {
-    last = estimate(counted(), true);
-    lastEstimateAt = performance.now();
-    stale = false;
-    return last;
+/** Runs `work` on every item, a few at a time. */
+async function forEach<T>(items: T[], atOnce: number, work: (item: T) => Promise<void>): Promise<void> {
+  const queue = [...items];
+  const takeTurns = async () => {
+    for (let item = queue.shift(); item !== undefined; item = queue.shift()) await work(item);
   };
-  const current = (): Estimate | null => last;
+  await Promise.all(Array.from({ length: atOnce }, takeTurns));
+}
 
-  // Some browsers round their clock to 10, 20 or 100 ms. Spot that and widen the error bars.
-  const wallSamples: number[] = [];
-  let coarseMs = 0;
-  const noiseFloor = () => (coarseMs > 0 ? Math.max(12, coarseMs * 0.25) : undefined);
-  const noteWallTiming = (outcome: ProbeOutcome) => {
-    wallSamples.push(...outcome.rawWallDeltas);
-    const quantum = inferQuantum(wallSamples, outcome.burstDt, outcome.sawZeroWall);
-    if (quantum <= coarseMs) return;
-    coarseMs = quantum;
-    all.forEach((r, i) => {
-      if (r.tao === false) all[i] = toPingResult(r.anchor, r.rttMs, false, noiseFloor());
-    });
-    stale = true;
-  };
+class Measurement {
+  readonly results = new Map<string, PingResult>();
+  guess: Estimate | null = null;
+  private stopwatch = new Stopwatch();
+  private guessedAt = -Infinity;
+  /** How much each server's replies varied, ms. */
+  private spreads: number[] = [];
 
-  const workerTimer = createWorkerTimer();
-  const timer = workerTimer
-    ? (url: string, s: AbortSignal, timeoutMs?: number) => workerTimer.timeOnce(url, s, timeoutMs)
-    : timeOnce;
+  constructor(private onReply: RunOptions["onReply"]) {}
 
-  /** Asks a batch of servers, a few at a time. */
-  const ask = async (batch: Anchor[]) => {
-    const asked = new Set(batch);
-    remaining = remaining.filter((a) => !asked.has(a));
-    const queue = [...batch];
-    const worker = async () => {
-      for (let anchor = queue.shift(); anchor; anchor = queue.shift()) {
-        let outcome: ProbeOutcome;
-        try {
-          outcome = await probe(anchor, signal, never, timer, getThresholds);
-        } catch {
-          continue; // offline, blocked or timed out
-        }
-        if (outcome.rawWallDeltas.length > 0 || outcome.sawZeroWall) noteWallTiming(outcome);
-        minRtt = Math.min(minRtt, outcome.rttMs);
-        succeeded.push(anchor);
-        spreads.push(outcome.spreadMs);
-        const result = toPingResult(anchor, outcome.rttMs, outcome.tao, outcome.tao ? undefined : noiseFloor());
-        all.push(result);
-        const due = all.length <= 6 || performance.now() - lastEstimateAt >= ESTIMATE_GAP_MS;
-        const interim = current();
-        if (!interim || due) opts.onReply(result, all, recompute());
-        else {
-          stale = true;
-          opts.onReply(result, all, interim);
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-    if (stale && all.length > 0) recompute();
-  };
-
-  /** Times the servers that matter most again, one at a time: asking six at once adds delay of its own. */
-  const refine = async () => {
-    const guess = current();
-    if (!guess) return;
-    const byRtt = [...guess.replies].sort((a, b) => a.rttMs - b.rttMs);
-    const byDistance = [...guess.replies].sort(
-      (a, b) => haversineKm(a.anchor, guess.center) - haversineKm(b.anchor, guess.center),
-    );
-    const picks: PingResult[] = [];
-    const add = (from: PingResult[], limit: number, spread: boolean) => {
-      for (const r of from) {
-        if (picks.length >= limit) return;
-        if (picks.includes(r)) continue;
-        if (spread && picks.some((p) => haversineKm(p.anchor, r.anchor) < SAME_PLACE_KM)) continue;
-        picks.push(r);
-      }
-    };
-    add(byRtt, REFINE_SERVERS / 2, true);
-    add(byDistance, REFINE_SERVERS, true);
-    add(byRtt, REFINE_SERVERS, false);
-
-    for (const was of picks) {
-      let best = was.rttMs;
-      let tao = was.tao;
-      const timeout = Math.min(TIMEOUT_MS, Math.max(1500, Math.round(was.rttMs * 6)));
-      try {
-        for (let i = 0; i < REFINE_SAMPLES; i++) {
-          const sample = await timer(was.anchor.url, signal, timeout);
-          if (sample.rttMs > 0 && sample.rttMs < best) {
-            best = sample.rttMs;
-            tao = sample.tao;
-          }
-        }
-      } catch {
-        // Keep whatever was learnt before it failed.
-      }
-      const index = all.findIndex((r) => r.anchor.id === was.anchor.id);
-      if (best >= was.rttMs || index < 0) continue;
-      all[index] = toPingResult(was.anchor, best, tao, tao ? undefined : noiseFloor());
-      opts.onReply(all[index], all, recompute());
-    }
-  };
-
-  /** Goes round again when replies are jumpy: a later go can catch each server at a quieter moment. */
-  const steady = async () => {
-    const queue = all.filter((r) => !r.anchor.trial).map((r) => r.anchor);
-    const worker = async () => {
-      for (let anchor = queue.shift(); anchor; anchor = queue.shift()) {
-        const index = all.findIndex((r) => r.anchor.id === anchor!.id);
-        let best = all[index].rttMs;
-        let tao = all[index].tao;
-        try {
-          for (let i = 0; i < STEADY_SAMPLES; i++) {
-            const sample = await timer(anchor.url, signal, TIMEOUT_MS);
-            if (sample.rttMs > 0 && sample.rttMs < best) {
-              best = sample.rttMs;
-              tao = sample.tao;
-            }
-          }
-        } catch {
-          // Keep whatever was learnt before it failed.
-        }
-        if (best >= all[index].rttMs) continue;
-        all[index] = toPingResult(anchor, best, tao, tao ? undefined : noiseFloor());
-        stale = true;
-        if (performance.now() - lastEstimateAt >= ESTIMATE_GAP_MS) opts.onReply(all[index], all, recompute());
-      }
-    };
-    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-    if (stale) recompute();
-  };
-
-  try {
-    opts.onStage("scouts");
-    await ask(pickSpread(remaining, SCOUTS));
-    let guess = current();
-    if (guess) await ask(pickRegional(remaining, guess.center));
-    opts.onStage("nearby");
-    for (const count of NEAR_ROUNDS) {
-      guess = current();
-      if (guess) await ask(pickNear(remaining, succeeded, guess.center, count));
-    }
-    guess = current();
-    if (guess) await ask(pickNear(opts.anchors.filter((a) => a.trial), [], guess.center, TRIALS));
-    if (all.length > 0 && (onMobileData() || middle(spreads) > JUMPY_MS)) {
-      opts.onStage("steady");
-      await steady();
-    }
-    opts.onStage("refine");
-    await refine();
-  } finally {
-    workerTimer?.terminate();
+  get all(): PingResult[] {
+    return [...this.results.values()];
   }
-  return { results: all, estimate: current() && estimate(counted()) };
+  get counted(): PingResult[] {
+    return this.all.filter((r) => !r.anchor.trial);
+  }
+  get isJumpy(): boolean {
+    return onMobileData() || middle(this.spreads) > JUMPY_MS;
+  }
+
+  /** Times servers that haven't been asked before. */
+  async ask(servers: Anchor[]): Promise<void> {
+    await forEach(servers, AT_ONCE, async (server) => {
+      const seen: number[] = [];
+      const time = async (count: number) => {
+        const timings = await this.stopwatch.time({ url: server.url, count });
+        seen.push(...timings.replies.map((r) => r.ms));
+        this.keep(server, timings);
+      };
+      try {
+        // The first request also sets up the connection, so its time means nothing.
+        await this.stopwatch.time({ url: server.url, count: 1 });
+        await time(FIRST_LOOK);
+        const best = Math.min(...this.all.map((r) => r.rttMs));
+        const fastest = () => Math.min(...seen);
+        if (fastest() < Math.max(NOT_FAR.ms, best + NOT_FAR_FROM_BEST_MS)) await time(NOT_FAR.more);
+        if (fastest() < Math.max(NEAR.ms, best + NEAR_FROM_BEST_MS)) await time(NEAR.more);
+      } catch {
+        // Offline, blocked or too slow. Whatever was measured before that still counts.
+      }
+      if (seen.length > 1) this.spreads.push(middle(seen) - Math.min(...seen));
+    });
+    this.updateGuess();
+  }
+
+  /** Times servers again that have already answered. */
+  async askAgain(replies: PingResult[], count: number, atOnce: number): Promise<void> {
+    await forEach(replies, atOnce, async ({ anchor }) => {
+      try {
+        this.keep(anchor, await this.stopwatch.time({ url: anchor.url, count }));
+      } catch {
+        // The earlier time stands.
+      }
+    });
+    this.updateGuess();
+  }
+
+  /** Keeps a server's fastest reply. Delays only ever add time, so the fastest is the truest. */
+  private keep(server: Anchor, { replies, coarseMs }: Timings): void {
+    if (replies.length === 0) return;
+    const fastest = replies.reduce((a, b) => (b.ms < a.ms ? b : a));
+    const before = this.results.get(server.id);
+    if (before && before.rttMs <= fastest.ms) return;
+    const result = toPingResult(server, fastest.ms, fastest.exact, coarseMs);
+    this.results.set(server.id, result);
+    if (!this.guess || performance.now() - this.guessedAt >= GUESS_EVERY_MS) this.updateGuess();
+    if (this.guess) this.onReply(result, this.all, this.guess);
+  }
+
+  private updateGuess(): void {
+    const replies = this.counted;
+    if (replies.length === 0) return;
+    this.guess = estimate(replies, true);
+    this.guessedAt = performance.now();
+  }
+
+  /** The servers that decide the answer: the quickest, then the closest to the guess, from different places first. */
+  decisive(): PingResult[] {
+    const { guess } = this;
+    if (!guess) return [];
+    const quickest = [...guess.replies].sort((a, b) => a.rttMs - b.rttMs);
+    const nearest = [...guess.replies].sort((a, b) => haversineKm(a.anchor, guess.center) - haversineKm(b.anchor, guess.center));
+    const chosen = new Set<PingResult>();
+    const isNewPlace = (r: PingResult) => [...chosen].every((c) => haversineKm(c.anchor, r.anchor) >= SAME_PLACE_KM);
+    for (const r of quickest) if (chosen.size < FINAL.servers / 2 && isNewPlace(r)) chosen.add(r);
+    for (const r of nearest) if (chosen.size < FINAL.servers && isNewPlace(r)) chosen.add(r);
+    for (const r of quickest) if (chosen.size < FINAL.servers) chosen.add(r);
+    return [...chosen];
+  }
+
+  stop(): void {
+    this.stopwatch.stop();
+  }
+}
+
+/** One full measurement: every reply, and the final guess, or null if nobody answered. */
+export async function run({ anchors, onStage, onReply }: RunOptions): Promise<{ results: PingResult[]; estimate: Estimate | null }> {
+  const servers = new Chooser(anchors);
+  const measuring = new Measurement(onReply);
+  try {
+    onStage("scouts");
+    await measuring.ask(servers.world());
+    if (!measuring.guess) return { results: [], estimate: null };
+    await measuring.ask(servers.region(measuring.guess.center));
+    onStage("nearby");
+    for (const count of STEPS.near) {
+      const answered = measuring.all.map((r) => r.anchor);
+      await measuring.ask(servers.near(measuring.guess.center, count, answered));
+    }
+    await measuring.ask(servers.trial(measuring.guess.center));
+    if (measuring.isJumpy) {
+      onStage("steady");
+      await measuring.askAgain(measuring.counted, AGAIN, AT_ONCE);
+    }
+    onStage("refine");
+    await measuring.askAgain(measuring.decisive(), FINAL.count, 1);
+  } finally {
+    measuring.stop();
+  }
+  return { results: measuring.all, estimate: estimate(measuring.counted) };
 }
