@@ -166,7 +166,7 @@ The strict limits are there so that people in other cities aren't pulled toward 
 
 For each confirmed game: the city, the internet provider, the week, the time to each server, how far off the guess was, and whether the device gave the location. Never the IP address or the exact location.
 
-Your own history, the row of dots under "Your games", stays in your browser. It holds only how far off each guess was.
+Your own history, the row of dots under "Your games", stays in your browser and is never sent anywhere. For up to 50 games, it holds when you played, the guess, the city you confirmed and how far off the guess was.
 
 Games from a VPN aren't saved. The Worker rejects games that didn't come from Warmer's own page, that are too large, that break the speed of light, or that come too fast from one network.
 

@@ -100,7 +100,7 @@ export const result = {
     if (!isSpotOn(missKm)) countUp(missKm);
     $("result").focus({ preventScroll: true });
     const { message, believed } = await saveGame(round, confirmed, missKm);
-    if (believed) addToHistory(missKm);
+    if (believed) addToHistory(missKm, round.city, round.estimate.center, city);
     if (round.current) $("verdict").textContent = message;
   },
   close(): void {

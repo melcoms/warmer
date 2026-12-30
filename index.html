@@ -111,8 +111,13 @@
       <div data-on="start result">
         <div id="history" hidden>
           <p class="history-top"><span>Your games</span><button id="history-clear" type="button">Clear</button></p>
-          <ol id="history-dots"></ol>
+          <div id="history-dots" aria-hidden="true"></div>
           <p id="history-text" class="small"></p>
+          <details id="history-list">
+            <summary>See all</summary>
+            <ol id="history-rows"></ol>
+            <p class="small">Tap a game to see it on the globe. These stay in this browser.</p>
+          </details>
         </div>
       </div>
 
