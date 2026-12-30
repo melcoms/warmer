@@ -12,11 +12,9 @@ import { show } from "../ui/views.ts";
 import type { Confirmed } from "./answer.ts";
 import { land } from "./assets.ts";
 import { NAME_WITHIN_KM } from "./find.ts";
-import { warmth, type Round } from "./round.ts";
+import { addToHistory } from "./history.ts";
+import { SPOT_ON_KM, warmth, type Round } from "./round.ts";
 import { saveGame } from "./save.ts";
-
-/** Closer than this counts as the right city. */
-const SPOT_ON_KM = 5;
 
 interface Shown {
   round: Round;
@@ -101,8 +99,9 @@ export const result = {
     $("strange").hidden = !strange;
     if (!isSpotOn(missKm)) countUp(missKm);
     $("result").focus({ preventScroll: true });
-    const outcome = await saveGame(round, confirmed, missKm);
-    if (round.current) $("verdict").textContent = outcome;
+    const { message, believed } = await saveGame(round, confirmed, missKm);
+    if (believed) addToHistory(missKm);
+    if (round.current) $("verdict").textContent = message;
   },
   close(): void {
     if (shown) shown.round.current = false;

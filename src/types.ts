@@ -44,6 +44,8 @@ export interface Estimate {
   radiusKm: number;
   /** Delay the player's own connection seems to add to every reply, ms. */
   delayMs: number;
+  /** Share of the world that light couldn't have reached in time, 0 to 1. */
+  ruledOut: number;
   /** The replies this is based on. */
   replies: PingResult[];
   /** How likely a spot is: 1 at the best fit, and -1 where the player can't be. */

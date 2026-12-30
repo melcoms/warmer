@@ -89,6 +89,11 @@ h1 {
 .note, #status, #region, #truth, #answer > p:first-child, #result > p:first-child, #solved > p:first-child, #vpn-result > p:first-child, #vpn-detail, #mystery-where { color: var(--muted); }
 #region:empty + .note { margin-top: 0.4rem; }
 #result:focus, #vpn-result:focus { outline: none; }
+#facts { display: grid; gap: 0.3rem; margin: 0; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+#facts:empty { display: none; }
+#facts div { display: grid; grid-template-columns: 6.6rem 1fr; gap: 0.5rem; }
+#facts dt { color: var(--muted); }
+#facts dd { margin: 0; }
 #progress { height: 0.3rem; overflow: hidden; border-radius: 1rem; background: var(--field); }
 #progress::before {
   content: "";
@@ -158,6 +163,14 @@ th { color: var(--muted); font-weight: 500; }
 .guesses li { display: flex; align-items: center; gap: 0.55rem; }
 .guesses i { flex: none; width: 0.9rem; height: 0.9rem; border-radius: 50%; }
 .guesses span { margin-left: auto; color: var(--muted); }
+
+#history { display: grid; gap: 0.5rem; }
+.history-top { display: flex; justify-content: space-between; align-items: center; }
+#history-clear { min-height: 0; padding: 0.35rem 0; background: none; color: var(--muted); font-size: 0.8rem; }
+/* Each dot glows more the warmer the game was. The newest is the largest. */
+#history-dots { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
+#history-dots li { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: rgb(var(--dot)); box-shadow: 0 0 0.6rem rgb(var(--dot), 0.55); }
+#history-dots li:last-child { width: 1rem; height: 1rem; }
 
 #share-box {
   width: min(26rem, calc(100vw - 2rem));

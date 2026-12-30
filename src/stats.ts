@@ -6,3 +6,8 @@ export function weightedMedian(items: { value: number; weight: number }[]): numb
   for (const i of sorted) if ((sum += i.weight) >= half) return i.value;
   return 0;
 }
+
+export function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
+}

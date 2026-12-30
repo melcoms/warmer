@@ -4,9 +4,15 @@ import type { GameUpload } from "../learn/routes.ts";
 import type { Confirmed } from "./answer.ts";
 import type { Round } from "./round.ts";
 
-const NOT_SAVED = "This game couldn't be saved.";
+export interface Outcome {
+  message: string;
+  /** False if the player can't be where they said. */
+  believed: boolean;
+}
 
-export async function saveGame(round: Round, { city, fromDevice }: Confirmed, missKm: number): Promise<string> {
+const NOT_SAVED: Outcome = { message: "This game couldn't be saved.", believed: true };
+
+export async function saveGame(round: Round, { city, fromDevice }: Confirmed, missKm: number): Promise<Outcome> {
   const upload: GameUpload = {
     city: cityKey(city),
     missKm,
@@ -15,12 +21,14 @@ export async function saveGame(round: Round, { city, fromDevice }: Confirmed, mi
   };
   try {
     const response = await fetch("/api/games", { method: "POST", body: JSON.stringify(upload) });
-    if (response.ok) return "Thanks, games like this make guesses around here warmer.";
-    if (response.status === 429) return "That's a lot of games in a row, so this one wasn't saved.";
+    if (response.ok) return { message: "Thanks, games like this make guesses around here warmer.", believed: true };
+    if (response.status === 429) return { message: "That's a lot of games in a row, so this one wasn't saved.", believed: true };
     const { error } = await response.json().catch(() => ({ error: "" }));
-    return error === "impossible"
-      ? `Nice try. Some servers answered too quickly for you to be in ${city.name}, unless you're on a VPN that comes out near ${round.city.name}.`
-      : NOT_SAVED;
+    if (error !== "impossible") return NOT_SAVED;
+    return {
+      message: `Nice try. Some servers answered too quickly for you to be in ${city.name}, unless you're on a VPN that comes out near ${round.city.name}.`,
+      believed: false,
+    };
   } catch {
     return NOT_SAVED;
   }

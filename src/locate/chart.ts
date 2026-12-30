@@ -25,6 +25,10 @@ export interface Square extends LatLon {
   delayMs: number;
 }
 
+/** Square degrees. The same at every latitude, because squares get wider in longitude toward the poles. */
+export const areaOf = ({ half }: Pick<Square, "half">): number => (2 * half) ** 2;
+export const WORLD_AREA = 4 * Math.PI * (180 / Math.PI) ** 2;
+
 /** Squares of about equal size covering the globe, so fewer of them toward the poles. */
 const WORLD: LatLon[] = [];
 for (let lat = -90 + START_DEG / 2; lat < 90; lat += START_DEG) {
@@ -35,8 +39,7 @@ for (let lat = -90 + START_DEG / 2; lat < 90; lat += START_DEG) {
 function look(fitter: Fitter, at: LatLon, half: number, stretches?: number[]): Square[] {
   const { score, delayMs } = fitter.at(at, kmAcross(half), stretches);
   if (score === -Infinity) return [];
-  const area = (2 * half) ** 2 * Math.cos(at.lat * DEG);
-  return [{ ...at, half, score, delayMs, chance: score + likelihoodBefore(at) + Math.log(Math.max(1e-9, area)) }];
+  return [{ ...at, half, score, delayMs, chance: score + likelihoodBefore(at) + Math.log(areaOf({ half })) }];
 }
 
 function split(fitter: Fitter, { lat, lon, half }: Square): Square[] {

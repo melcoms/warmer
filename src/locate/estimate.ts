@@ -5,7 +5,7 @@
 // smallest average miss, and the circle around it holds about two thirds of the probability.
 import { dot, EARTH_RADIUS_KM, haversineKm, MAX_FIBER_KM_PER_MS, MAX_SURFACE_KM, toLatLon, toVec, type Vec } from "../geo.ts";
 import type { Anchor, Estimate, LatLon, PingResult } from "../types.ts";
-import { chart, type Square } from "./chart.ts";
+import { areaOf, chart, WORLD_AREA, type Square } from "./chart.ts";
 
 /** Splits for the final guess, and for the quick ones while servers are still answering. */
 const ROUNDS = 6;
@@ -90,6 +90,7 @@ export function estimate(all: PingResult[], quick = false): Estimate {
     center,
     radiusKm,
     delayMs: top.delayMs,
+    ruledOut: Math.max(0, 1 - squares.reduce((sum, s) => sum + areaOf(s), 0) / WORLD_AREA),
     replies,
     heatAt: ({ lat, lon }) => heat[Math.min(179, Math.max(0, Math.floor(90 - lat))) * 360 + ((Math.floor(lon + 180) % 360) + 360) % 360],
   };

@@ -140,15 +140,15 @@ In principle $C$ can have more than one low point in $D$, and this finds only on
 Before any reply, a place is worth
 
 ```math
-B(x) = 3.39 \cdot [x \text{ on land}] + 2.2 \cdot \ell(x)
+B(x) = 3.39 \cdot [x \text{ on land}] + 2.2 \cdot \ell(x) + \ln(\cos\varphi)
 ```
 
-in log units, where $\ell$ is the brightness of night lights from 0 to 1. "On land" includes about 50 km of sea, so coastal cities count.
+in log units, where $\ell$ is the brightness of night lights from 0 to 1 and $\varphi$ is the latitude. "On land" includes about 50 km of sea, so coastal cities count. The last part is a mild preference for lower latitudes, because few people live near the poles.
 
-A square of height $2a$ degrees at latitude $\varphi$ has area proportional to $(2a)^2\cos\varphi$. The log of the chance that the player is in it, up to a constant, is
+A square of height $2a$ degrees has area $(2a)^2$ in square degrees at any latitude, because squares get wider in longitude toward the poles. The log of the chance that the player is in it, up to a constant, is
 
 ```math
-K = S(x) + B(x) + \ln\left((2a)^2 \cos\varphi\right)
+K = S(x) + B(x) + \ln\left((2a)^2\right)
 ```
 
 ## 7. Searching the map

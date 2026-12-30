@@ -16,6 +16,8 @@ export interface Round {
   current: boolean;
 }
 
+/** Closer than this counts as the right city. */
+export const SPOT_ON_KM = 5;
 /** Being this close is as warm as it gets, and this far off is stone cold. */
 const HOT_KM = 60;
 const COLD_KM = 5000;

@@ -4,6 +4,7 @@ import { MAX_CITY_KM } from "../learn/routes.ts";
 import type { City, LatLon } from "../types.ts";
 import { createCityPicker, leaveSearch } from "../ui/city-picker.ts";
 import { $, PRESS, setBig } from "../ui/dom.ts";
+import { writeFacts } from "../ui/facts.ts";
 import { globe, setHeat } from "../ui/scene.ts";
 import { onUnitChange, roughly } from "../ui/units.ts";
 import { setStatus, show } from "../ui/views.ts";
@@ -89,8 +90,8 @@ export function createAnswer(onConfirm: (round: Round, confirmed: Confirmed) => 
     const { estimate, cityKm, matched } = round;
     $("margin").textContent =
       `Give or take ${roughly(estimate.radiusKm + cityKm)}, from ${estimate.replies.length} servers.` +
-      (matched ? " Your times match earlier games from there." : "") +
-      ` Your connection adds about ${Math.round(estimate.delayMs)} ms to every reply.`;
+      (matched ? " Your times match earlier games from there." : "");
+    writeFacts(estimate);
   }
   onUnitChange(describe);
 

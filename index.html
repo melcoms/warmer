@@ -64,6 +64,8 @@
         <p id="margin" class="note"></p>
       </div>
 
+      <dl id="facts" data-on="measuring answer" hidden></dl>
+
       <div id="result" role="group" tabindex="-1" data-on="result" hidden>
         <p>The guess was</p>
         <p class="big"><span id="miss"></span> <span id="unit" class="unit">miles</span></p>
@@ -106,6 +108,13 @@
         <button id="strange-show" type="button">Show me that route</button>
       </div>
       <button id="share" type="button" data-on="result" hidden>Share this result</button>
+      <div data-on="start result">
+        <div id="history" hidden>
+          <p class="history-top"><span>Your games</span><button id="history-clear" type="button">Clear</button></p>
+          <ol id="history-dots"></ol>
+          <p id="history-text" class="small"></p>
+        </div>
+      </div>
 
       <div id="mystery-box" data-on="mystery" hidden>
         <p id="mystery-title" class="title"></p>

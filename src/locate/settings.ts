@@ -35,5 +35,8 @@ export const BELIEF = 0.331;
 export const LAND_BONUS = 3.39;
 export const LIGHT_BONUS = 2.2;
 
+/** Fewer people live toward the poles, so places count for less there, by cos(latitude) to this power. */
+export const LOW_LATITUDES = 1;
+
 /** Where a route has been learned well, replies may stray this share of the usual. */
 export const LEARNED_CALM = 0.75;

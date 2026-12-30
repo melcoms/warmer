@@ -7,6 +7,7 @@ import { PLANNED } from "../probe/choose.ts";
 import { run, type Stage } from "../probe/index.ts";
 import type { LatLon } from "../types.ts";
 import { $ } from "../ui/dom.ts";
+import { writeFacts } from "../ui/facts.ts";
 import { clearScene, globe, setHeat } from "../ui/scene.ts";
 import { setStatus, show } from "../ui/views.ts";
 import { learned, ready } from "./assets.ts";
@@ -31,6 +32,7 @@ export async function findPlayer(): Promise<Round | null> {
   show("measuring");
   setStatus("Getting ready…");
   $("progress").style.setProperty("--done", "0");
+  $("facts").replaceChildren();
   clearScene();
   await ready;
 
@@ -54,6 +56,7 @@ export async function findPlayer(): Promise<Round | null> {
       const done = Math.min(1, heard.size / PLANNED);
       $("progress").style.setProperty("--done", done.toFixed(3));
       setHeat(0.35 * done + 0.55 * done * warmth(interim.radiusKm));
+      writeFacts(interim, bigCityNear(interim.center, Math.min(interim.radiusKm, NAME_WITHIN_KM)).city.name);
       globe.addReply(result);
       globe.setEstimate(all, interim, false);
       if (all.length >= FOLLOW_AFTER && (!facing || haversineKm(facing, interim.center) > FOLLOW_KM)) {

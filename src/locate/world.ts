@@ -1,8 +1,8 @@
 // What is known before any server has answered: where land is, where people live, and what past games taught.
-import { decodeBase64 } from "../geo.ts";
+import { decodeBase64, DEG } from "../geo.ts";
 import type { LandMask } from "../land.ts";
 import type { Anchor, LatLon } from "../types.ts";
-import { LAND_BONUS, LIGHT_BONUS } from "./settings.ts";
+import { LAND_BONUS, LIGHT_BONUS, LOW_LATITUDES } from "./settings.ts";
 
 /** Night lights, as an indexed image of the world. Row 0 is the north edge, and 255 is a city center. */
 interface Lights {
@@ -60,7 +60,8 @@ function lightAt({ lat, lon }: LatLon): number {
   return data[row * w + column] / 255;
 }
 
-/** How likely a place is before any reply, in log units: people live on land, and mostly where it's lit at night. */
+/** How likely a place is before any reply, in log units: people live on land, mostly where it's lit at night, and rarely near the poles. */
 export function likelihoodBefore(at: LatLon): number {
-  return (land?.isLand(at.lat, at.lon) ? LAND_BONUS : 0) + LIGHT_BONUS * lightAt(at);
+  const low = LOW_LATITUDES * Math.log(Math.max(1e-6, Math.cos(at.lat * DEG)));
+  return (land?.isLand(at.lat, at.lon) ? LAND_BONUS : 0) + LIGHT_BONUS * lightAt(at) + low;
 }
