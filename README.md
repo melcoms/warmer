@@ -43,4 +43,4 @@ npx wrangler d1 migrations apply warmer --remote
 
 Then use build command `npm run build` and deploy command `npx wrangler deploy`.
 
-Third-party notices are in `notices.html`.
+The licences for Roughly Here and the Unbounded typeface are comments in `src/estimator.ts`, `src/probe/worker.ts` and `src/fonts.css`. They start with `/*!` so that the build keeps them.

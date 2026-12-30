@@ -1,5 +1,5 @@
 // Times real requests from this browser to each server, narrowing in on the visitor as it goes.
-// Adapted from Roughly Here (MIT, see notices.html).
+// Adapted from Roughly Here (MIT, licence in worker.ts).
 import { estimate, toPingResult } from "../estimator.ts";
 import { haversineKm } from "../geo.ts";
 import type { Anchor, Estimate, PingResult } from "../types.ts";

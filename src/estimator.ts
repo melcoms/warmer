@@ -1,5 +1,5 @@
 // Latency geolocation: works out where a visitor is from how long servers take to answer.
-// Adapted from Roughly Here (MIT, see notices.html). Their undersea-cable routing is replaced
+// Adapted from Roughly Here (MIT, licence below). Their undersea-cable routing is replaced
 // by routes learned from past games.
 import { nearestCity } from "./cities.ts";
 import { decodeBase64, EARTH_RADIUS_KM, FIBRE_KM_PER_MS, haversineKm, MAX_FIBRE_KM_PER_MS, MAX_SURFACE_KM } from "./geo.ts";
@@ -757,6 +757,32 @@ const LOCAL_N = 41;
 const LOCAL_HALF_EXTENTS_DEG = [24, 12, 6, 1, 0.17, 0.03];
 const CONF_LOGL = Math.log(1 - 0.6827);
 
+/*!
+ * Parts of this code, the server list and the map data come from Roughly Here
+ * (https://github.com/GBerghoff/roughly-here), used under this licence:
+ *
+ * MIT License
+ *
+ * Copyright (c) 2026 GBerghoff
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
 /** Where the visitor most likely is. */
 export function estimate(results: PingResult[]): Estimate {
   return estimateCore(results, true);
