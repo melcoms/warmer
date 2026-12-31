@@ -18,7 +18,7 @@ const VAGUE = 0.3;
 export const STEPS = { world: 18, region: 14, near: [24, 14], trial: 12 };
 export const PLANNED = STEPS.world + STEPS.region + STEPS.near.reduce((a, b) => a + b) + STEPS.trial;
 
-/** Spreads the choice out: starts anywhere, then keeps adding the server furthest from all those chosen. */
+/** Spreads the choice out: starts anywhere, then keeps adding the server furthest from all those chosen. Stops early once every place has one. */
 function spreadOut(servers: Anchor[], count: number): Anchor[] {
   const big = servers.filter((s) => BIG.has(s.provider));
   const from = big.length >= count ? big : servers;
@@ -27,7 +27,7 @@ function spreadOut(servers: Anchor[], count: number): Anchor[] {
   const gaps = new Map(from.map((s) => [s, Infinity]));
   while (chosen.length < count) {
     const latest = chosen[chosen.length - 1];
-    let next = latest;
+    let next: Anchor | undefined;
     let widest = -Infinity;
     for (const [server, gap] of gaps) {
       const now = Math.min(gap, haversineKm(server, latest));
@@ -38,6 +38,7 @@ function spreadOut(servers: Anchor[], count: number): Anchor[] {
         next = server;
       }
     }
+    if (!next) break;
     gaps.delete(next);
     chosen.push(next);
   }
