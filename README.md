@@ -41,6 +41,7 @@ Results can be shared as a picture. It never names or shows a place.
 | `src/probe` | Choosing and timing servers |
 | `src/data` | Cities and servers |
 | `worker` | Saving games and handing out learned routes |
+| `tests` | Tests for all of the above |
 
 ## Run it
 
@@ -56,6 +57,14 @@ npx wrangler d1 migrations apply warmer --local
 npm run build
 npx wrangler dev
 ```
+
+## Test it
+
+```sh
+npm test
+```
+
+The tests never use the network. Players and reply times are made up, the Worker's SQL runs on SQLite in memory, and whole games are played through the real page without a browser.
 
 ## Deploy to Cloudflare
 
