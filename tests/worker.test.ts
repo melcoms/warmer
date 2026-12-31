@@ -84,7 +84,7 @@ async function addGame(extraKm: number, { isp = 64500, week = WEEK, city = "Nair
     env.DB.prepare("INSERT INTO times (game, server, rtt_ms, extra_km) SELECT MAX(id), ?, 1, ? FROM games").bind(server, extraKm),
   ]);
 }
-const night = () => worker.scheduled({}, env);
+const runSchedule = () => worker.scheduled({}, env);
 const learned = () => db.rows("SELECT city, isp, server, extra_km, games FROM learned ORDER BY isp, city, server");
 
 describe("saving a game", () => {
@@ -164,35 +164,35 @@ describe("refusing a game", () => {
   });
 });
 
-describe("learning at night", () => {
+describe("learning, every hour", () => {
   test("takes the middle game, for the provider and for everyone", async () => {
     for (const km of [100, 5000, 300]) await addGame(km);
-    await night();
+    await runSchedule();
     const route = { city: "Nairobi, Kenya", server: "a", extra_km: 300, games: 3 };
     expect(learned()).toEqual([{ ...route, isp: 0 }, { ...route, isp: 64500 }]);
   });
 
   test("takes the average of the middle two if the number is even", async () => {
     for (const km of [100, 200, 400, 9000]) await addGame(km);
-    await night();
+    await runSchedule();
     expect(learned()[0]).toMatchObject({ extra_km: 300, games: 4 });
   });
 
   test("never learns from fewer than three games", async () => {
     for (const km of [100, 200]) await addGame(km);
-    await night();
+    await runSchedule();
     expect(learned()).toEqual([]);
   });
 
   test("three providers with one game each only teach something about everyone", async () => {
     for (const isp of [64500, 64501, 64502]) await addGame(100, { isp });
-    await night();
+    await runSchedule();
     expect(learned()).toEqual([{ city: "Nairobi, Kenya", isp: 0, server: "a", extra_km: 100, games: 3 }]);
   });
 
   test("an unknown provider only counts toward everyone", async () => {
     for (const km of [100, 200, 300]) await addGame(km, { isp: 0 });
-    await night();
+    await runSchedule();
     expect(learned().map((r) => r.isp)).toEqual([0]);
   });
 
@@ -202,7 +202,7 @@ describe("learning at night", () => {
       await addGame(km * 10, { city: "Tokyo, Japan" });
       await addGame(km * 2, { server: "b" });
     }
-    await night();
+    await runSchedule();
     const forEveryone = learned().filter((r) => r.isp === 0);
     expect(forEveryone.map((r) => [r.city, r.server, r.extra_km])).toEqual([
       ["Nairobi, Kenya", "a", 200],
@@ -213,21 +213,21 @@ describe("learning at night", () => {
 
   test("running twice changes nothing", async () => {
     for (const km of [100, 200, 300]) await addGame(km);
-    await night();
+    await runSchedule();
     const first = learned();
-    await night();
+    await runSchedule();
     expect(learned()).toEqual(first);
   });
 
   test("a few new games don't replace what many have taught", async () => {
     for (let i = 0; i < 9; i++) await addGame(100);
-    await night();
+    await runSchedule();
     vi.setSystemTime((WEEK + 4) * WEEK_MS); // the first nine have been deleted by now
     for (let i = 0; i < 4; i++) await addGame(900, { week: WEEK + 4 });
-    await night();
+    await runSchedule();
     expect(learned()[0]).toMatchObject({ extra_km: 100, games: 9 });
     await addGame(900, { week: WEEK + 4 });
-    await night();
+    await runSchedule();
     expect(learned()[0]).toMatchObject({ extra_km: 900, games: 5 });
   });
 });
@@ -236,19 +236,19 @@ describe("forgetting", () => {
   test("deletes games and their times after four weeks", async () => {
     await addGame(1, { week: WEEK - 4 });
     await addGame(2, { week: WEEK - 3 });
-    await night();
+    await runSchedule();
     expect(db.rows("SELECT week FROM games")).toEqual([{ week: WEEK - 3 }]);
     expect(db.rows("SELECT extra_km FROM times")).toEqual([{ extra_km: 2 }]);
   });
 
   test("deletes a learned route when nobody has confirmed it for half a year", async () => {
     for (const km of [100, 200, 300]) await addGame(km);
-    await night();
+    await runSchedule();
     vi.setSystemTime((WEEK + 25) * WEEK_MS);
-    await night();
+    await runSchedule();
     expect(learned()).toHaveLength(2);
     vi.setSystemTime((WEEK + 26) * WEEK_MS);
-    await night();
+    await runSchedule();
     expect(learned()).toEqual([]);
   });
 });
@@ -256,7 +256,7 @@ describe("forgetting", () => {
 describe("handing out what was learned", () => {
   beforeEach(async () => {
     for (const km of [100, 200.4, 300]) await addGame(km);
-    await night();
+    await runSchedule();
   });
   const read = async (isp?: number) => (await visit("/api/learned", { isp })).json();
 
